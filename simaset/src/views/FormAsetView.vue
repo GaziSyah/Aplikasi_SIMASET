@@ -1,0 +1,479 @@
+<template>
+  <div class="page-section">
+    <!-- Link Kembali -->
+    <div>
+      <button type="button" class="back-link" @click="kembali">
+        &larr; {{ isEdit ? 'Kembali ke Detail Aset' : 'Kembali ke Daftar Aset' }}
+      </button>
+    </div>
+
+    <!-- Kartu Form Tambah / Edit Aset (1 Komponen untuk 2 Mode) -->
+    <DsCard variant="elevated" class="form-aset-card">
+      <div class="form-aset-head">
+        <div>
+          <h2 class="form-aset-title">
+            {{ isEdit ? 'Edit Data Aset' : 'Tambah Aset Baru' }}
+          </h2>
+          <p class="form-aset-subtitle">
+            {{
+              isEdit
+                ? 'Perbarui informasi detail inventaris dan status ketersediaan aset'
+                : 'Lengkapi informasi detail inventaris aset di bawah ini'
+            }}
+          </p>
+        </div>
+      </div>
+
+      <!-- State jika ID Edit tidak ditemukan -->
+      <div v-if="isEdit && !asetDitemukan" class="loading-state">
+        <p class="font-semibold" style="color:#0f172a; margin-bottom:6px;">
+          Data aset tidak ditemukan
+        </p>
+        <p style="margin-bottom:16px;">
+          Aset dengan kode "{{ route.params.id }}" tidak tersedia di inventaris.
+        </p>
+        <DsButton variant="primary" size="medium" @click="router.push('/aset')">
+          Kembali ke Daftar Aset
+        </DsButton>
+      </div>
+
+      <!-- Form Utama -->
+      <form v-else class="form-aset-body form-stack" @submit.prevent="simpanForm">
+        <div v-if="pesanError" class="alert-error">{{ pesanError }}</div>
+
+        <DsInput
+          v-model="form.nama"
+          label="Nama Aset"
+          placeholder="Contoh: MacBook Pro M3 14&quot;"
+        />
+
+        <div class="form-row-2">
+          <DsInput
+            v-model="form.id"
+            label="Kode Aset"
+            placeholder="AST-007"
+            :disabled="isEdit"
+          />
+          <DsSelect
+            v-model="pilihanKategori"
+            label="Kategori"
+            :options="opsiKategori"
+          />
+        </div>
+
+        <DsInput
+          v-if="pilihanKategori === '__BARU__'"
+          v-model="kategoriBaru"
+          label="Nama Kategori Baru"
+          placeholder="Contoh: Jaringan / Networking"
+        />
+
+        <div class="form-row-2">
+          <DsInput
+            v-model="form.nomorSeri"
+            label="Nomor Seri (Serial Number)"
+            placeholder="Contoh: SN-MBP-202607"
+          />
+          <div>
+            <DsInput
+              v-model="form.lokasi"
+              label="Lokasi Penyimpanan"
+              list="list-lokasi-aset"
+              placeholder="Pilih / ketik lokasi penyimpanan . . ."
+            />
+            <datalist id="list-lokasi-aset">
+              <option v-for="lok in daftarLokasiUnik" :key="lok" :value="lok" />
+            </datalist>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <DsInput
+            v-model="form.tanggalBeli"
+            label="Tanggal Pembelian"
+            type="date"
+            :max="hariIni"
+          />
+          <DsSelect
+            v-model="form.kondisi"
+            label="Kondisi Fisik"
+            :options="opsiKondisi"
+          />
+        </div>
+
+        <!-- Status Ketersediaan Aset (Terkunci otomatis jika aset sedang Dipinjam) -->
+        <div v-if="isEdit">
+          <DsSelect
+            v-model="form.status"
+            label="Status Ketersediaan Aset"
+            :options="opsiStatus"
+            :disabled="sedangDipinjam"
+          />
+          <p v-if="sedangDipinjam" class="status-lock-hint">
+            Status terkunci karena aset sedang dipinjam. Gunakan tombol
+            <strong>Kembalikan Aset</strong> di halaman Detail Aset atau Riwayat Peminjaman agar
+            tanggal pengembalian tercatat otomatis.
+          </p>
+        </div>
+
+        <div class="form-field">
+          <label class="form-label">Catatan / Spesifikasi</label>
+          <textarea
+            v-model="form.keterangan"
+            rows="3"
+            class="form-textarea"
+            placeholder="Tuliskan spesifikasi singkat / kelengkapan aset . . ."
+          ></textarea>
+        </div>
+
+        <div class="form-aset-footer">
+          <div>
+            <DsButton
+              v-if="isEdit"
+              type="button"
+              variant="danger"
+              size="medium"
+              @click="konfirmasiHapus"
+            >
+              Hapus Aset
+            </DsButton>
+          </div>
+
+          <div style="display:flex; gap:10px;">
+            <DsButton type="button" variant="secondary" size="medium" @click="kembali">
+              Batal
+            </DsButton>
+            <DsButton type="submit" variant="primary" size="medium">
+              {{ isEdit ? 'Simpan Perubahan' : 'Simpan Aset' }}
+            </DsButton>
+          </div>
+        </div>
+      </form>
+    </DsCard>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAsetStore } from '../stores/asetStore'
+import { usePeminjamanStore } from '../stores/peminjamanStore'
+import DsCard from '../components/Ds/DsCard.vue'
+import DsInput from '../components/Ds/DsInput.vue'
+import DsSelect from '../components/Ds/DsSelect.vue'
+import DsButton from '../components/Ds/DsButton.vue'
+
+// 1. Inisialisasi route, router, dan Pinia store aset & peminjaman
+const route = useRoute()
+const router = useRouter()
+const asetStore = useAsetStore()
+const peminjamanStore = usePeminjamanStore()
+
+// 2. Deteksi mode berdasarkan keberadaan parameter :id pada URL (/aset/tambah vs /aset/:id/edit)
+const isEdit = computed(() => Boolean(route.params.id))
+const asetDitemukan = ref(true)
+const statusAwal = ref('Tersedia')
+const pesanError = ref('')
+const pilihanKategori = ref('Laptop')
+const kategoriBaru = ref('')
+const hariIni = new Date().toISOString().slice(0, 10)
+
+// Cek apakah aset lagi dalam siklus peminjaman aktif
+const sedangDipinjam = computed(() => isEdit.value && statusAwal.value === 'Dipinjam')
+
+// 3. State form utama yang selalu di-reset bersih tiap kali mode/route berubah
+const form = reactive({
+  id: '',
+  nama: '',
+  kategori: 'Laptop',
+  nomorSeri: '',
+  lokasi: '',
+  kondisi: 'Baik',
+  status: 'Tersedia',
+  tanggalBeli: '',
+  keterangan: ''
+})
+
+// 4. Pilihan dropdown Kategori, Saran Lokasi Unik, Kondisi Fisik, dan Status Aset
+const opsiKategori = computed(() => {
+  const kategoriDasar = ['Laptop', 'Monitor', 'Elektronik', 'Multimedia', 'Furnitur']
+  const gabungan = [...new Set([...kategoriDasar, ...asetStore.daftarKategoriUnik])]
+  return [
+    ...gabungan.map((k) => ({ value: k, label: k })),
+    { value: '__BARU__', label: '+ Tambah Kategori Baru...' }
+  ]
+})
+
+const daftarLokasiUnik = computed(() => {
+  const lokasiDasar = ['Gudang', 'Ruang IT, Lantai 2', 'Ruang Meeting Utama', 'Ruang Operasional']
+  const lokasiDariAset = asetStore.daftarAset
+    .map((a) => (a.lokasi || '').trim())
+    .filter(Boolean)
+  return [...new Set([...lokasiDariAset, ...lokasiDasar])]
+})
+
+const opsiKondisi = [
+  { value: 'Sangat Baik', label: 'Sangat Baik' },
+  { value: 'Baik', label: 'Baik' },
+  { value: 'Rusak Ringan', label: 'Rusak Ringan' },
+  { value: 'Rusak Berat', label: 'Rusak Berat' }
+]
+
+const opsiStatus = [
+  { value: 'Tersedia', label: 'Tersedia (Siap Dipinjam)' },
+  { value: 'Dipinjam', label: 'Dipinjam (Otomatis via Transaksi)', disabled: true },
+  { value: 'Perbaikan', label: 'Maintenance / Dalam Perbaikan' }
+]
+
+// 5. Fungsi reset & pengisian state form (mencegah state nyangkut antara mode Tambah dan Edit)
+function muatForm() {
+  asetStore.muatAset()
+  peminjamanStore.muatPeminjaman()
+  pesanError.value = ''
+  kategoriBaru.value = ''
+
+  if (isEdit.value) {
+    const dataLama = asetStore.ambilAsetById(route.params.id)
+    if (!dataLama) {
+      asetDitemukan.value = false
+      return
+    }
+    asetDitemukan.value = true
+    statusAwal.value = dataLama.status
+    Object.assign(form, { ...dataLama })
+    pilihanKategori.value = dataLama.kategori
+  } else {
+    asetDitemukan.value = true
+    statusAwal.value = 'Tersedia'
+    Object.assign(form, {
+      id: asetStore.buatIdOtomatis(),
+      nama: '',
+      kategori: 'Laptop',
+      nomorSeri: '',
+      lokasi: '',
+      kondisi: 'Baik',
+      status: 'Tersedia',
+      tanggalBeli: hariIni,
+      keterangan: ''
+    })
+    pilihanKategori.value = 'Laptop'
+  }
+}
+
+// Jalankan muatForm saat pertama dibuka DAN setiap kali route.params.id berubah
+watch(() => route.params.id, muatForm, { immediate: true })
+
+// 6. Navigasi kembali ke halaman asal
+function kembali() {
+  if (isEdit.value && asetDitemukan.value) {
+    router.push(`/aset/${route.params.id}`)
+  } else {
+    router.push('/aset')
+  }
+}
+
+// Helper: Catat atau tutup log riwayat saat status aset masuk / keluar dari Maintenance
+function sinkronLogMaintenance(asetData, statusSebelumnya) {
+  peminjamanStore.muatPeminjaman()
+  const masukMaintenance =
+    asetData.status === 'Perbaikan' && (!isEdit.value || statusSebelumnya !== 'Perbaikan')
+  const keluarMaintenance =
+    isEdit.value && statusSebelumnya === 'Perbaikan' && asetData.status !== 'Perbaikan'
+
+  if (masukMaintenance) {
+    const detailKerusakan = asetData.keterangan
+      ? `Barang rusak dan lagi diperbaiki (${asetData.keterangan})`
+      : 'Barang rusak dan lagi diperbaiki'
+
+    peminjamanStore.daftarPeminjaman.unshift({
+      id: `MNT-${Date.now()}`,
+      kodeAset: asetData.id,
+      namaAset: asetData.nama,
+      kodePeminjam: 'MAINTENANCE',
+      namaPeminjam: 'Tim Maintenance / IT',
+      divisi: 'Perbaikan Inventaris',
+      tglPinjam: hariIni,
+      estimasiKembali: '',
+      tglKembali: '',
+      keperluan: detailKerusakan,
+      catatanPengembalian: '',
+      isMaintenance: true,
+      status: 'Maintenance'
+    })
+    localStorage.setItem('simaset_peminjaman', JSON.stringify(peminjamanStore.daftarPeminjaman))
+  } else if (keluarMaintenance) {
+    const logAktif = peminjamanStore.daftarPeminjaman.find(
+      (p) => p.kodeAset === asetData.id && p.status === 'Maintenance'
+    )
+    if (logAktif) {
+      logAktif.status = 'Dikembalikan'
+      logAktif.tglKembali = hariIni
+      logAktif.catatanPengembalian = 'Perbaikan selesai, barang siap digunakan kembali'
+      localStorage.setItem('simaset_peminjaman', JSON.stringify(peminjamanStore.daftarPeminjaman))
+    }
+  }
+}
+
+// 7. Validasi & simpan data aset ke Pinia Store
+function simpanForm() {
+  pesanError.value = ''
+
+  if (!form.nama.trim()) {
+    pesanError.value = 'Nama aset wajib diisi.'
+    return
+  }
+  if (!form.id.trim()) {
+    pesanError.value = 'Kode aset wajib diisi.'
+    return
+  }
+
+  const kategoriFinal =
+    pilihanKategori.value === '__BARU__' ? kategoriBaru.value.trim() : pilihanKategori.value
+  if (!kategoriFinal) {
+    pesanError.value = 'Kategori aset wajib dipilih atau diisi.'
+    return
+  }
+
+  if (!form.lokasi.trim()) {
+    pesanError.value = 'Lokasi penyimpanan aset wajib diisi.'
+    return
+  }
+
+  if (form.tanggalBeli && form.tanggalBeli > hariIni) {
+    pesanError.value = 'Tanggal pembelian tidak boleh melebihi tanggal hari ini.'
+    return
+  }
+
+  const idLama = isEdit.value ? String(route.params.id).toUpperCase() : ''
+  const idBersih = isEdit.value ? idLama : form.id.trim().toUpperCase()
+
+  // Cegah duplikat kode aset saat Tambah Aset
+  if (!isEdit.value) {
+    const kodeSudahAda = asetStore.daftarAset.some((a) => a.id.toUpperCase() === idBersih)
+    if (kodeSudahAda) {
+      pesanError.value = `Kode aset "${idBersih}" sudah digunakan. Gunakan kode lain.`
+      return
+    }
+  }
+
+  // Jaga integritas alur peminjaman & kondisi fisik
+  if (sedangDipinjam.value) {
+    form.status = 'Dipinjam'
+  } else if (!isEdit.value && form.kondisi === 'Rusak Berat') {
+    form.status = 'Perbaikan'
+  } else if (isEdit.value && form.kondisi === 'Rusak Berat' && form.status === 'Tersedia') {
+    pesanError.value =
+      'Aset dengan kondisi Rusak Berat tidak dapat diatur menjadi Tersedia. Ubah kondisi fisik terlebih dahulu atau pilih status Maintenance.'
+    return
+  }
+
+  form.id = idBersih
+  form.nama = form.nama.trim()
+  form.nomorSeri = (form.nomorSeri || '').trim()
+  form.lokasi = form.lokasi.trim()
+  form.keterangan = (form.keterangan || '').trim()
+  form.kategori = kategoriFinal
+
+  if (isEdit.value) {
+    asetStore.ubahAset(idLama, form)
+    sinkronLogMaintenance({ ...form }, statusAwal.value)
+    router.push(`/aset/${form.id}`)
+  } else {
+    asetStore.tambahAset(form)
+    sinkronLogMaintenance({ ...form }, 'Tersedia')
+    router.push('/aset')
+  }
+}
+
+// 8. Hapus aset dari mode Edit dengan proteksi jika aset sedang dipinjam
+function konfirmasiHapus() {
+  if (statusAwal.value === 'Dipinjam') {
+    pesanError.value = 'Aset yang sedang dipinjam tidak dapat dihapus sebelum dikembalikan.'
+    return
+  }
+  if (!confirm(`Yakin ingin menghapus aset ${form.nama} (${form.id})?`)) return
+  asetStore.hapusAset(form.id)
+  router.push('/aset')
+}
+</script>
+
+<style scoped>
+.back-link {
+  background: none;
+  border: none;
+  color: #64748b;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.back-link:hover {
+  color: #0f172a;
+}
+
+.form-aset-card {
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 0 !important;
+  border-radius: 16px !important;
+  overflow: hidden;
+  background-color: #ffffff;
+}
+
+.form-aset-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 20px 24px 16px 24px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.form-aset-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.form-aset-subtitle {
+  margin: 4px 0 0 0;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.form-aset-close {
+  background: none;
+  border: none;
+  color: #ef4444;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 8px;
+}
+
+.form-aset-body {
+  padding: 20px 24px 24px 24px;
+}
+
+.status-lock-hint {
+  margin: 6px 0 0 0;
+  font-size: 0.78rem;
+  color: #b45309;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  padding: 8px 12px;
+  line-height: 1.45;
+}
+
+.form-aset-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+</style>

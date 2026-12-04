@@ -1,0 +1,315 @@
+/* =========================================================
+   GLOBAL SHARED STYLES UNTUK SELURUH HALAMAN SIMASET
+   ========================================================= */
+
+.page-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.page-subtitle {
+  margin: 4px 0 0 0;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+/* Filter Bar (Pencarian & Dropdown) */
+.filter-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.filter-search {
+  width: 280px;
+  max-width: 100%;
+}
+
+.filter-select {
+  width: 220px;
+  max-width: 100%;
+}
+
+.filter-bar .ds-input-group,
+.filter-bar .ds-select-group {
+  margin-bottom: 0;
+}
+
+/* Table Card & Data Table */
+.table-card {
+  padding: 0 !important;
+  overflow: hidden;
+  background-color: #ffffff;
+}
+
+.loading-state {
+  padding: 36px;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.data-table th {
+  background-color: #f8fafc;
+  color: #64748b;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.data-table td {
+  padding: 14px 18px;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 0.88rem;
+  color: #334155;
+  vertical-align: middle;
+}
+
+.text-nowrap {
+  white-space: nowrap;
+}
+
+.font-semibold {
+  font-weight: 600;
+}
+
+.empty-row {
+  text-align: center;
+  padding: 28px !important;
+  color: #64748b;
+}
+
+.action-link {
+  background: none;
+  border: none;
+  color: #2563eb;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 4px 6px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.action-link:hover {
+  text-decoration: underline;
+}
+
+/* Status & Role Pills */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-pill--blue {
+  background-color: #dbeafe;
+  color: #1d4ed8;
+}
+
+.status-pill--green {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+.status-pill--yellow {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.status-pill--red {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.status-pill--gray {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+
+/* Form Layout & Textarea Bersama */
+.form-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.form-stack input,
+.form-stack select {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.form-label {
+  color: var(--color-text, #212529);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.form-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: var(--color-surface, #ffffff);
+  color: var(--color-text, #212529);
+  border: 1px solid var(--color-border, #6c757d);
+  padding: 10px 14px;
+  border-radius: 6px;
+  outline: none;
+  font-size: 0.95rem;
+  font-family: inherit;
+}
+
+.form-textarea:focus {
+  border-color: var(--color-navy-500, #007bff);
+  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+/* Halaman Auth / Login */
+.auth-page {
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  background-color: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: hidden;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.auth-shape-tl {
+  position: absolute;
+  top: -40px;
+  left: -40px;
+  width: 340px;
+  height: 360px;
+  background-color: #131f38;
+  border-radius: 28px;
+  pointer-events: none;
+}
+
+.auth-shape-br {
+  position: absolute;
+  bottom: -60px;
+  right: -40px;
+  width: 340px;
+  height: 360px;
+  background-color: #131f38;
+  border-radius: 28px;
+  pointer-events: none;
+}
+
+.auth-box {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.auth-logo {
+  width: 40px;
+  height: 40px;
+  background-color: #2563eb;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1.2rem;
+  color: #ffffff;
+}
+
+.auth-card {
+  width: 100%;
+  background-color: #ffffff;
+  border-radius: 16px !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.auth-card-head {
+  padding: 24px 28px 18px 28px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.auth-card-body {
+  padding: 22px 28px 28px 28px;
+}
+
+.alert-error {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  color: #dc2626;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
