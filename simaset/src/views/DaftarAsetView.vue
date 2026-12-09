@@ -3,7 +3,7 @@
     <!-- Header Judul & Tombol Tambah Aset (Khusus Admin & Superadmin) -->
     <div class="page-header">
       <div>
-        <h2 class="page-title">Daftar Aset</h2>
+        <h2 class="page-title">Daftar Aset ({{ asetStore.daftarAset.length }})</h2>
         <p class="page-subtitle">Kelola seluruh aset beserta status ketersediaannya</p>
       </div>
       <DsButton
@@ -179,14 +179,23 @@ const adaFilterAktif = computed(
   () => Boolean(kataKunci.value.trim()) || filterStatus.value !== 'Semua'
 )
 
-// 4. Pilihan dropdown status & kondisi rusak ringan
-const opsiFilterStatus = [
-  { value: 'Semua', label: 'Status: Semua' },
-  { value: 'Tersedia', label: 'Status: Tersedia' },
-  { value: 'Dipinjam', label: 'Status: Dipinjam' },
-  { value: 'Perbaikan', label: 'Status: Maintenance' },
-  { value: 'Rusak Ringan', label: 'Kondisi: Rusak Ringan' }
-]
+// 4. Pilihan dropdown status & kondisi rusak ringan (otomatis menampilkan jumlah masing-masing)
+const opsiFilterStatus = computed(() => {
+  const daftar = asetStore.daftarAset
+  const totalSemua = daftar.length
+  const totalTersedia = daftar.filter((item) => item.status === 'Tersedia').length
+  const totalDipinjam = daftar.filter((item) => item.status === 'Dipinjam').length
+  const totalMaintenance = daftar.filter((item) => item.status === 'Perbaikan').length
+  const totalRusakRingan = daftar.filter((item) => item.kondisi === 'Rusak Ringan').length
+
+  return [
+    { value: 'Semua', label: `Status: Semua (${totalSemua})` },
+    { value: 'Tersedia', label: `Status: Tersedia (${totalTersedia})` },
+    { value: 'Dipinjam', label: `Status: Dipinjam (${totalDipinjam})` },
+    { value: 'Perbaikan', label: `Status: Maintenance (${totalMaintenance})` },
+    { value: 'Rusak Ringan', label: `Kondisi: Rusak Ringan (${totalRusakRingan})` }
+  ]
+})
 
 // Helper ambil nomor urut dari kode aset (misal AST-007 -> 7)
 function ambilNomorKode(id) {

@@ -84,16 +84,67 @@
               Nomor seri wajib diisi minimal 5 karakter (saat ini {{ panjangNomorSeriBersih }}/5).
             </p>
           </div>
-          <div>
-            <DsInput
-              v-model="form.lokasi"
-              label="Lokasi Penyimpanan"
-              list="list-lokasi-aset"
-              placeholder="Pilih / ketik lokasi penyimpanan . . ."
-            />
-            <datalist id="list-lokasi-aset">
-              <option v-for="lok in daftarLokasiUnik" :key="lok" :value="lok" />
-            </datalist>
+
+          <!-- Dropdown Kustom + Input Bebas Lokasi Penyimpanan -->
+          <div class="lokasi-combobox-wrap">
+            <div class="lokasi-input-box">
+              <DsInput
+                v-model="form.lokasi"
+                label="Lokasi Penyimpanan"
+                placeholder="Pilih / ketik lokasi penyimpanan . . ."
+                @focus="bukaDropdownLokasi"
+                @input="dropdownLokasiTerbuka = true"
+                @blur="tutupDropdownLokasiTunda"
+              />
+              <button
+                type="button"
+                class="lokasi-toggle-btn"
+                aria-label="Tampilkan daftar lokasi penyimpanan"
+                @mousedown.prevent="toggleDropdownLokasi"
+              >
+                <svg
+                  :class="['lokasi-chevron', { 'lokasi-chevron--open': dropdownLokasiTerbuka }]"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                >
+                  <path
+                    d="M5 7.5L10 12.5L15 7.5"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+
+              <div v-if="dropdownLokasiTerbuka" class="lokasi-dropdown-menu">
+                <div v-if="lokasiTersaring.length > 0" class="lokasi-dropdown-list">
+                  <button
+                    v-for="lok in lokasiTersaring"
+                    :key="lok"
+                    type="button"
+                    :class="[
+                      'lokasi-dropdown-item',
+                      { 'lokasi-dropdown-item--active': form.lokasi.trim().toLowerCase() === lok.toLowerCase() }
+                    ]"
+                    @mousedown.prevent="pilihLokasi(lok)"
+                  >
+                    <span class="lokasi-item-text">{{ lok }}</span>
+                    <span
+                      v-if="form.lokasi.trim().toLowerCase() === lok.toLowerCase()"
+                      class="lokasi-check"
+                    >
+                      ✓
+                    </span>
+                  </button>
+                </div>
+                <div v-else class="lokasi-dropdown-empty">
+                  Simpan lokasi baru: <strong>"{{ form.lokasi.trim() }}"</strong>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -250,6 +301,37 @@ const daftarLokasiUnik = computed(() => {
   return [...new Set([...lokasiDariAset, ...lokasiDasar])]
 })
 
+const dropdownLokasiTerbuka = ref(false)
+
+const lokasiTersaring = computed(() => {
+  const kata = String(form.lokasi || '').trim().toLowerCase()
+  if (!kata) return daftarLokasiUnik.value
+  const cocok = daftarLokasiUnik.value.filter((lok) =>
+    lok.toLowerCase().includes(kata)
+  )
+  const persisSama = daftarLokasiUnik.value.some((lok) => lok.toLowerCase() === kata)
+  return persisSama ? daftarLokasiUnik.value : cocok
+})
+
+function bukaDropdownLokasi() {
+  dropdownLokasiTerbuka.value = true
+}
+
+function toggleDropdownLokasi() {
+  dropdownLokasiTerbuka.value = !dropdownLokasiTerbuka.value
+}
+
+function tutupDropdownLokasiTunda() {
+  setTimeout(() => {
+    dropdownLokasiTerbuka.value = false
+  }, 150)
+}
+
+function pilihLokasi(lok) {
+  form.lokasi = lok
+  dropdownLokasiTerbuka.value = false
+}
+
 const opsiKondisi = [
   { value: 'Sangat Baik', label: 'Sangat Baik' },
   { value: 'Baik', label: 'Baik' },
@@ -290,6 +372,7 @@ function muatForm() {
   peminjamanStore.muatPeminjaman()
   pesanError.value = ''
   kategoriBaru.value = ''
+  dropdownLokasiTerbuka.value = false
 
   if (isEdit.value) {
     const dataLama = asetStore.ambilAsetById(route.params.id)
@@ -497,7 +580,7 @@ function konfirmasiHapus() {
   margin: 0 auto;
   padding: 0 !important;
   border-radius: 16px !important;
-  overflow: hidden;
+  overflow: visible !important;
   background-color: #ffffff;
 }
 
@@ -522,18 +605,126 @@ function konfirmasiHapus() {
   color: #64748b;
 }
 
-.form-aset-close {
-  background: none;
-  border: none;
-  color: #ef4444;
-  font-size: 1rem;
-  font-weight: 700;
-  cursor: pointer;
-  padding: 4px 8px;
-}
-
 .form-aset-body {
   padding: 20px 24px 24px 24px;
+}
+
+.lokasi-combobox-wrap {
+  width: 100%;
+  min-width: 0;
+}
+
+.lokasi-input-box {
+  position: relative !important;
+  width: 100%;
+}
+
+.lokasi-input-box :deep(input) {
+  padding-right: 34px !important;
+}
+
+.lokasi-toggle-btn {
+  position: absolute !important;
+  right: 8px;
+  bottom: 7px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #475569;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.lokasi-toggle-btn:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.lokasi-chevron {
+  transition: transform 0.15s ease;
+}
+
+.lokasi-chevron--open {
+  transform: rotate(180deg);
+}
+
+.lokasi-dropdown-menu {
+  position: absolute !important;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  background-color: #ffffff;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+  overflow: hidden;
+}
+
+.lokasi-dropdown-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 175px;
+  overflow-y: auto;
+  padding: 2px 0;
+}
+
+.lokasi-dropdown-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  margin: 0;
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  font-size: 0.84rem;
+  line-height: 1.25;
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lokasi-item-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lokasi-dropdown-item:hover {
+  background-color: #2563eb;
+  color: #ffffff;
+}
+
+.lokasi-dropdown-item:hover .lokasi-check {
+  color: #ffffff;
+}
+
+.lokasi-dropdown-item--active {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.lokasi-check {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #2563eb;
+  flex-shrink: 0;
+}
+
+.lokasi-dropdown-empty {
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  color: #475569;
 }
 
 .kode-error-hint {
@@ -573,5 +764,22 @@ function konfirmasiHapus() {
   gap: 10px;
   flex-wrap: wrap;
   margin-top: 8px;
+}
+
+@media (max-width: 640px) {
+  .lokasi-dropdown-menu {
+    left: 0;
+    right: 0;
+    width: 100%;
+  }
+
+  .lokasi-dropdown-list {
+    max-height: 150px;
+  }
+
+  .lokasi-dropdown-item {
+    padding: 7px 9px;
+    font-size: 0.8rem;
+  }
 }
 </style>

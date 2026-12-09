@@ -2,7 +2,7 @@
   <div class="page-section">
     <div class="page-header">
       <div>
-        <h2 class="page-title">Data Karyawan</h2>
+        <h2 class="page-title">Data Karyawan ({{ daftarKaryawan.length }})</h2>
         <p class="page-subtitle">Kelola data karyawan, divisi, hak dan akses sistem</p>
       </div>
       <DsButton variant="primary" size="medium" @click="bukaModalTambah">+ Tambah Karyawan</DsButton>
@@ -327,11 +327,17 @@ const karyawanPerHalaman = computed(() => {
   return karyawanTersaring.value.slice(mulai, mulai + itemPerHalaman)
 })
 
-// 11. Susun opsi dropdown filter & dropdown divisi modal secara dinamis
-const opsiFilterDivisi = computed(() => [
-  { value: 'Semua', label: 'Divisi: Semua' },
-  ...daftarDivisiUnik.value.map((d) => ({ value: d, label: d }))
-])
+// 11. Susun opsi dropdown filter (dengan jumlah karyawan tiap divisi) & dropdown divisi modal secara dinamis
+const opsiFilterDivisi = computed(() => {
+  const daftar = daftarKaryawan.value
+  return [
+    { value: 'Semua', label: `Divisi: Semua (${daftar.length})` },
+    ...daftarDivisiUnik.value.map((d) => {
+      const jumlah = daftar.filter((k) => k.divisi === d).length
+      return { value: d, label: `${d} (${jumlah})` }
+    })
+  ]
+})
 
 const opsiDivisiModal = computed(() => [
   ...daftarDivisiUnik.value.map((d) => ({ value: d, label: d })),

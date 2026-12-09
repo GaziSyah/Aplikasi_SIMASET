@@ -9,13 +9,14 @@
         type="button"
         class="ds-page-btn"
         :disabled="currentPage === 1"
+        aria-label="Halaman sebelumnya"
         @click="$emit('update:currentPage', currentPage - 1)"
       >
         &lt;
       </button>
 
       <button
-        v-for="nomor in totalPages"
+        v-for="nomor in halamanTampil"
         :key="nomor"
         type="button"
         :class="['ds-page-btn', { 'ds-page-btn--active': currentPage === nomor }]"
@@ -28,6 +29,7 @@
         type="button"
         class="ds-page-btn"
         :disabled="currentPage === totalPages"
+        aria-label="Halaman berikutnya"
         @click="$emit('update:currentPage', currentPage + 1)"
       >
         &gt;
@@ -49,6 +51,24 @@ const props = defineProps({
 defineEmits(['update:currentPage'])
 
 const totalPages = computed(() => Math.ceil(props.totalItems / props.perPage))
+
+// Tampilkan maksimal 3 nomor halaman per blok (1 2 3 -> 4 5 6, mentok kanan jika sisa < 3)
+const halamanTampil = computed(() => {
+  const total = totalPages.value
+  if (total <= 0) return []
+
+  let awal = Math.floor((props.currentPage - 1) / 3) * 3 + 1
+  if (awal + 2 > total) {
+    awal = Math.max(1, total - 2)
+  }
+
+  const akhir = Math.min(total, awal + 2)
+  const daftar = []
+  for (let i = awal; i <= akhir; i++) {
+    daftar.push(i)
+  }
+  return daftar
+})
 
 const mulai = computed(() => {
   if (props.totalItems === 0) return 0
@@ -107,5 +127,26 @@ const selesai = computed(() => {
 .ds-page-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .ds-pagination-footer {
+    padding: 12px 14px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 10px;
+  }
+
+  .ds-pagination-controls {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .ds-page-btn {
+    min-width: 34px;
+    height: 34px;
+  }
 }
 </style>

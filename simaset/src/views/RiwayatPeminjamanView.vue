@@ -3,7 +3,7 @@
     <!-- Header Judul & Tombol Catat Peminjaman (Sesuai Figma Frame 4) -->
     <div class="page-header">
       <div>
-        <h2 class="page-title">Riwayat Peminjaman</h2>
+        <h2 class="page-title">Riwayat Peminjaman ({{ peminjamanStore.daftarPeminjaman.length }})</h2>
         <p class="page-subtitle">Pantau seluruh transaksi peminjaman dan pengembalian aset</p>
       </div>
       <DsButton
@@ -208,42 +208,127 @@
       <form class="form-stack" @submit.prevent="simpanPeminjaman">
         <div v-if="errorModal" class="alert-error">{{ errorModal }}</div>
 
-        <div>
-          <DsInput
-            v-model="formPinjam.inputAset"
-            label="Pilih Aset"
-            list="list-aset-tersedia"
-            placeholder="Ketik nama / kode aset yang tersedia . . ."
-          />
-          <datalist id="list-aset-tersedia">
-            <option
-              v-for="a in daftarAsetTersedia"
-              :key="a.id"
-              :value="`${a.id} - ${a.nama}`"
+        <!-- Dropdown Kustom Pilih Aset -->
+        <div class="combo-wrap">
+          <div class="combo-input-box">
+            <DsInput
+              v-model="formPinjam.inputAset"
+              label="Pilih Aset"
+              placeholder="Ketik nama / kode aset yang tersedia . . ."
+              @focus="bukaDropdownAset"
+              @input="dropdownAsetTerbuka = true"
+              @blur="tutupDropdownAsetTunda"
+            />
+            <button
+              type="button"
+              class="combo-toggle-btn"
+              aria-label="Tampilkan daftar aset tersedia"
+              @mousedown.prevent="toggleDropdownAset"
             >
-              {{ a.kategori }} • {{ a.lokasi }}
-            </option>
-          </datalist>
+              <svg
+                :class="['combo-chevron', { 'combo-chevron--open': dropdownAsetTerbuka }]"
+                width="16"
+                height="16"
+                viewBox="0 0 20 20"
+                fill="none"
+              >
+                <path
+                  d="M5 7.5L10 12.5L15 7.5"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+
+            <div v-if="dropdownAsetTerbuka" class="combo-dropdown-menu">
+              <div v-if="asetTersediaTersaring.length > 0" class="combo-dropdown-list">
+                <button
+                  v-for="a in asetTersediaTersaring"
+                  :key="a.id"
+                  type="button"
+                  :class="[
+                    'combo-dropdown-item',
+                    { 'combo-dropdown-item--active': formPinjam.kodeAset === a.id }
+                  ]"
+                  @mousedown.prevent="pilihAset(a)"
+                >
+                  <div class="combo-item-main">
+                    <span class="combo-item-title">{{ a.id }} - {{ a.nama }}</span>
+                    <span class="combo-item-sub">{{ a.kategori }} • {{ a.lokasi }}</span>
+                  </div>
+                  <span v-if="formPinjam.kodeAset === a.id" class="combo-check">✓</span>
+                </button>
+              </div>
+              <div v-else class="combo-dropdown-empty">
+                Tidak ada aset tersedia yang cocok dengan "{{ formPinjam.inputAset.trim() }}".
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="form-row-2">
-          <div>
-            <DsInput
-              v-model="formPinjam.namaPeminjam"
-              label="Nama Peminjam"
-              list="list-karyawan-riwayat"
-              placeholder="Ketik nama / pilih karyawan . . ."
-            />
-            <datalist id="list-karyawan-riwayat">
-              <option
-                v-for="k in daftarKaryawan"
-                :key="k.kode"
-                :value="`${k.nama} (${k.kode})`"
+          <!-- Dropdown Kustom Nama Peminjam -->
+          <div class="combo-wrap">
+            <div class="combo-input-box">
+              <DsInput
+                v-model="formPinjam.namaPeminjam"
+                label="Nama Peminjam"
+                placeholder="Ketik nama / pilih karyawan . . ."
+                @focus="bukaDropdownKaryawan"
+                @input="dropdownKaryawanTerbuka = true"
+                @blur="tutupDropdownKaryawanTunda"
+              />
+              <button
+                type="button"
+                class="combo-toggle-btn"
+                aria-label="Tampilkan daftar karyawan"
+                @mousedown.prevent="toggleDropdownKaryawan"
               >
-                {{ k.divisi }}
-              </option>
-            </datalist>
+                <svg
+                  :class="['combo-chevron', { 'combo-chevron--open': dropdownKaryawanTerbuka }]"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                >
+                  <path
+                    d="M5 7.5L10 12.5L15 7.5"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+
+              <div v-if="dropdownKaryawanTerbuka" class="combo-dropdown-menu">
+                <div v-if="karyawanSaranTersaring.length > 0" class="combo-dropdown-list">
+                  <button
+                    v-for="k in karyawanSaranTersaring"
+                    :key="k.kode"
+                    type="button"
+                    :class="[
+                      'combo-dropdown-item',
+                      { 'combo-dropdown-item--active': formPinjam.kodeKaryawan === k.kode }
+                    ]"
+                    @mousedown.prevent="pilihKaryawan(k)"
+                  >
+                    <div class="combo-item-main">
+                      <span class="combo-item-title">{{ k.nama }} ({{ k.kode }})</span>
+                      <span class="combo-item-sub">{{ k.divisi }}</span>
+                    </div>
+                    <span v-if="formPinjam.kodeKaryawan === k.kode" class="combo-check">✓</span>
+                  </button>
+                </div>
+                <div v-else class="combo-dropdown-empty">
+                  Simpan nama peminjam manual: <strong>"{{ formPinjam.namaPeminjam.trim() }}"</strong>
+                </div>
+              </div>
+            </div>
           </div>
+
           <DsInput
             v-model="formPinjam.divisi"
             label="Divisi / Departemen"
@@ -251,18 +336,52 @@
           />
         </div>
 
+        <!-- Baris Input Tanggal dengan Tombol Kalender Eksplisit -->
         <div class="form-row-2">
-          <DsInput
-            v-model="formPinjam.tglPinjam"
-            label="Tanggal Pinjam"
-            type="date"
-          />
-          <DsInput
-            v-model="formPinjam.estimasiKembali"
-            label="Estimasi Kembali"
-            type="date"
-            :min="formPinjam.tglPinjam"
-          />
+          <div ref="boxTglPinjamRef" class="date-field-wrap">
+            <DsInput
+              v-model="formPinjam.tglPinjam"
+              label="Tanggal Pinjam"
+              type="date"
+            />
+            <button
+              type="button"
+              class="date-picker-btn"
+              title="Buka kalender Tanggal Pinjam"
+              aria-label="Buka kalender Tanggal Pinjam"
+              @click="bukaKalender(boxTglPinjamRef)"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+            </button>
+          </div>
+
+          <div ref="boxEstimasiKembaliRef" class="date-field-wrap">
+            <DsInput
+              v-model="formPinjam.estimasiKembali"
+              label="Estimasi Kembali"
+              type="date"
+              :min="formPinjam.tglPinjam"
+            />
+            <button
+              type="button"
+              class="date-picker-btn"
+              title="Buka kalender Estimasi Kembali"
+              aria-label="Buka kalender Estimasi Kembali"
+              @click="bukaKalender(boxEstimasiKembaliRef)"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+            </button>
+          </div>
         </div>
 
         <div class="form-field">
@@ -390,6 +509,27 @@ const modalPinjamTerbuka = ref(false)
 const modalKembaliTerbuka = ref(false)
 const transaksiDipilih = ref(null)
 
+// State & Ref untuk custom dropdown & kalender tanggal
+const dropdownAsetTerbuka = ref(false)
+const dropdownKaryawanTerbuka = ref(false)
+const boxTglPinjamRef = ref(null)
+const boxEstimasiKembaliRef = ref(null)
+
+function bukaKalender(wrapperEl) {
+  const inputEl = wrapperEl?.querySelector('input[type="date"]')
+  if (!inputEl) return
+  inputEl.focus()
+  if (typeof inputEl.showPicker === 'function') {
+    try {
+      inputEl.showPicker()
+    } catch {
+      inputEl.click()
+    }
+  } else {
+    inputEl.click()
+  }
+}
+
 // 4. Muat seluruh store saat halaman dibuka
 onMounted(() => {
   setTimeout(() => {
@@ -419,6 +559,84 @@ const opsiKondisi = [
 const daftarAsetTersedia = computed(() =>
   asetStore.daftarAset.filter((a) => a.status === 'Tersedia')
 )
+
+const asetTersediaTersaring = computed(() => {
+  const kata = String(formPinjam.inputAset || '').trim().toLowerCase()
+  if (!kata) return daftarAsetTersedia.value
+  const persisSama = daftarAsetTersedia.value.some(
+    (a) => `${a.id} - ${a.nama}`.toLowerCase() === kata
+  )
+  if (persisSama) return daftarAsetTersedia.value
+  return daftarAsetTersedia.value.filter(
+    (a) =>
+      `${a.id} - ${a.nama}`.toLowerCase().includes(kata) ||
+      a.id.toLowerCase().includes(kata) ||
+      a.nama.toLowerCase().includes(kata) ||
+      String(a.kategori || '').toLowerCase().includes(kata) ||
+      String(a.lokasi || '').toLowerCase().includes(kata)
+  )
+})
+
+function bukaDropdownAset() {
+  dropdownAsetTerbuka.value = true
+  dropdownKaryawanTerbuka.value = false
+}
+
+function toggleDropdownAset() {
+  dropdownAsetTerbuka.value = !dropdownAsetTerbuka.value
+  if (dropdownAsetTerbuka.value) dropdownKaryawanTerbuka.value = false
+}
+
+function tutupDropdownAsetTunda() {
+  setTimeout(() => {
+    dropdownAsetTerbuka.value = false
+  }, 150)
+}
+
+function pilihAset(asetItem) {
+  formPinjam.inputAset = `${asetItem.id} - ${asetItem.nama}`
+  formPinjam.kodeAset = asetItem.id
+  dropdownAsetTerbuka.value = false
+}
+
+const karyawanSaranTersaring = computed(() => {
+  const kata = String(formPinjam.namaPeminjam || '').trim().toLowerCase()
+  if (!kata) return daftarKaryawan.value
+  const persisSama = daftarKaryawan.value.some(
+    (k) => `${k.nama} (${k.kode})`.toLowerCase() === kata || k.nama.toLowerCase() === kata
+  )
+  if (persisSama) return daftarKaryawan.value
+  return daftarKaryawan.value.filter(
+    (k) =>
+      `${k.nama} (${k.kode})`.toLowerCase().includes(kata) ||
+      k.nama.toLowerCase().includes(kata) ||
+      k.kode.toLowerCase().includes(kata) ||
+      String(k.divisi || '').toLowerCase().includes(kata)
+  )
+})
+
+function bukaDropdownKaryawan() {
+  dropdownKaryawanTerbuka.value = true
+  dropdownAsetTerbuka.value = false
+}
+
+function toggleDropdownKaryawan() {
+  dropdownKaryawanTerbuka.value = !dropdownKaryawanTerbuka.value
+  if (dropdownKaryawanTerbuka.value) dropdownAsetTerbuka.value = false
+}
+
+function tutupDropdownKaryawanTunda() {
+  setTimeout(() => {
+    dropdownKaryawanTerbuka.value = false
+  }, 150)
+}
+
+function pilihKaryawan(karyawanItem) {
+  formPinjam.namaPeminjam = `${karyawanItem.nama} (${karyawanItem.kode})`
+  formPinjam.kodeKaryawan = karyawanItem.kode
+  formPinjam.divisi = karyawanItem.divisi
+  dropdownKaryawanTerbuka.value = false
+}
 
 // 7. State Form Modal Peminjaman & Pengembalian (aset & peminjam sama-sama bisa diketik/dipilih)
 const formPinjam = reactive({
@@ -530,6 +748,8 @@ function resetFilter() {
 function bukaModalPinjam() {
   errorModal.value = ''
   pesanSukses.value = ''
+  dropdownAsetTerbuka.value = false
+  dropdownKaryawanTerbuka.value = false
   const hariIni = new Date().toISOString().slice(0, 10)
   Object.assign(formPinjam, {
     inputAset: '',
@@ -594,6 +814,8 @@ function simpanPeminjaman() {
     return
   }
 
+  dropdownAsetTerbuka.value = false
+  dropdownKaryawanTerbuka.value = false
   modalPinjamTerbuka.value = false
   pesanSukses.value = `Peminjaman ${hasil.data.namaAset} oleh ${hasil.data.namaPeminjam} berhasil dicatat.`
 }
@@ -744,6 +966,183 @@ function simpanPengembalian() {
   border: 1px solid #fecaca;
 }
 
+/* Custom Combobox Dropdown (Pilih Aset & Nama Peminjam) */
+.combo-wrap {
+  width: 100%;
+  min-width: 0;
+}
+
+.combo-input-box {
+  position: relative !important;
+  width: 100%;
+}
+
+.combo-input-box :deep(input) {
+  padding-right: 34px !important;
+}
+
+.combo-toggle-btn {
+  position: absolute !important;
+  right: 8px;
+  bottom: 7px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #475569;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.combo-toggle-btn:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.combo-chevron {
+  transition: transform 0.15s ease;
+}
+
+.combo-chevron--open {
+  transform: rotate(180deg);
+}
+
+.combo-dropdown-menu {
+  position: absolute !important;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  background-color: #ffffff;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+  overflow: hidden;
+}
+
+.combo-dropdown-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 2px 0;
+}
+
+.combo-dropdown-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  margin: 0;
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+}
+
+.combo-item-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.combo-item-title {
+  font-size: 0.83rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.combo-item-sub {
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.combo-dropdown-item:hover {
+  background-color: #2563eb;
+  color: #ffffff;
+}
+
+.combo-dropdown-item:hover .combo-item-sub,
+.combo-dropdown-item:hover .combo-check {
+  color: #e0e7ff;
+}
+
+.combo-dropdown-item--active {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+
+.combo-check {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #2563eb;
+  flex-shrink: 0;
+}
+
+.combo-dropdown-empty {
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  color: #475569;
+}
+
+/* Date Field dengan Tombol Kalender Eksplisit */
+.date-field-wrap {
+  position: relative !important;
+  width: 100%;
+  min-width: 0;
+}
+
+.date-field-wrap :deep(input[type='date']) {
+  padding-right: 36px !important;
+}
+
+.date-field-wrap :deep(input[type='date']::-webkit-calendar-picker-indicator) {
+  opacity: 0;
+  position: absolute;
+  right: 0;
+  width: 34px;
+  height: 100%;
+  cursor: pointer;
+}
+
+.date-picker-btn {
+  position: absolute !important;
+  right: 8px;
+  bottom: 7px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #475569;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.date-picker-btn:hover {
+  background-color: #f1f5f9;
+  color: #2563eb;
+}
+
 .filter-select-row {
   display: flex;
   align-items: center;
@@ -773,6 +1172,22 @@ function simpanPengembalian() {
   .btn-reset-hp:hover {
     background-color: #e2e8f0;
     color: #0f172a;
+  }
+
+  .combo-dropdown-list {
+    max-height: 150px;
+  }
+
+  .combo-dropdown-item {
+    padding: 7px 9px;
+  }
+
+  .combo-item-title {
+    font-size: 0.8rem;
+  }
+
+  .combo-item-sub {
+    font-size: 0.69rem;
   }
 }
 </style>
