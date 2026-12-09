@@ -16,6 +16,7 @@ const dataAwalPeminjaman = [
     tglKembali: null,
     keperluan: 'Operasional survei lapangan dan presentasi klien',
     catatanKembali: '',
+    kondisiKembali: '',
     status: 'Dipinjamkan'
   },
   {
@@ -30,6 +31,7 @@ const dataAwalPeminjaman = [
     tglKembali: '2026-11-11',
     keperluan: 'Rekap laporan keuangan bulanan',
     catatanKembali: 'Dikembalikan lengkap dengan charger original',
+    kondisiKembali: 'Baik',
     status: 'Dikembalikan'
   },
   {
@@ -44,6 +46,7 @@ const dataAwalPeminjaman = [
     tglKembali: '2026-10-25',
     keperluan: 'Presentasi produk tim marketing',
     catatanKembali: 'Kondisi normal, kabel HDMI lengkap',
+    kondisiKembali: 'Baik',
     status: 'Dikembalikan'
   }
 ]
@@ -109,6 +112,75 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     return `PJM-${String(maxAngka + 1).padStart(3, '0')}`
   }
 
+  // Sinkronkan nama & divisi peminjam pada transaksi saat data karyawan
+  function sinkronkanKaryawan(dataKaryawan) {
+    if (!dataKaryawan) return
+
+    const kodeTarget = String(dataKaryawan.kode || '').trim().toLowerCase()
+    const namaLamaTarget = String(dataKaryawan.namaLama || '').trim().toLowerCase()
+    const namaBaruTarget = String(dataKaryawan.nama || '').trim().toLowerCase()
+
+    let adaPerubahan = false
+    daftarPeminjaman.value = daftarPeminjaman.value.map((item) => {
+      const kodeItem = String(item.kodePeminjam || '').trim().toLowerCase()
+      const namaItem = String(item.namaPeminjam || '').trim().toLowerCase()
+
+      const cocokKode = kodeTarget && kodeItem === kodeTarget
+      const cocokNama =
+        (namaLamaTarget && namaItem === namaLamaTarget) ||
+        (namaBaruTarget && namaItem === namaBaruTarget)
+
+      if (cocokKode || cocokNama) {
+        adaPerubahan = true
+        return {
+          ...item,
+          kodePeminjam: dataKaryawan.kode || item.kodePeminjam,
+          namaPeminjam: dataKaryawan.nama || item.namaPeminjam,
+          divisi: dataKaryawan.divisi || item.divisi
+        }
+      }
+      return item
+    })
+
+    if (adaPerubahan) {
+      simpanKeStorage()
+    }
+  }
+
+  // Sinkronkan nama aset pada transaksi saat data aset
+  function sinkronkanAset(dataAset) {
+    if (!dataAset) return
+
+    const kodeTarget = String(dataAset.id || dataAset.kodeAset || '').trim().toLowerCase()
+    const namaLamaTarget = String(dataAset.namaLama || '').trim().toLowerCase()
+    const namaBaru = String(dataAset.nama || dataAset.namaAset || '').trim()
+
+    if (!namaBaru) return
+
+    let adaPerubahan = false
+    daftarPeminjaman.value = daftarPeminjaman.value.map((item) => {
+      const kodeItem = String(item.kodeAset || '').trim().toLowerCase()
+      const namaItem = String(item.namaAset || '').trim().toLowerCase()
+
+      const cocokKode = kodeTarget && kodeItem === kodeTarget
+      const cocokNamaLama = namaLamaTarget && namaItem === namaLamaTarget
+
+      if (cocokKode || cocokNamaLama) {
+        adaPerubahan = true
+        return {
+          ...item,
+          kodeAset: dataAset.id || dataAset.kodeAset || item.kodeAset,
+          namaAset: namaBaru
+        }
+      }
+      return item
+    })
+
+    if (adaPerubahan) {
+      simpanKeStorage()
+    }
+  }
+
   // 5. Action Pinjam Aset (dilengkapi penjagaan ganda agar aset non-Tersedia tidak bisa dipinjam)
   function catatPeminjaman(payload) {
     asetStore.muatAset()
@@ -130,6 +202,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
       tglKembali: null,
       keperluan: (payload.keperluan || '').trim(),
       catatanKembali: '',
+      kondisiKembali: '',
       status: 'Dipinjamkan'
     }
 
@@ -156,19 +229,20 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
       return { sukses: false, pesan: 'Aset pada transaksi ini sudah dikembalikan.' }
     }
 
+    asetStore.muatAset()
+    const asetTarget = asetStore.ambilAsetById(transaksi.kodeAset)
+    const kondisiFinal = kondisiTerbaru || (asetTarget ? asetTarget.kondisi : 'Baik')
+    const statusSetelahKembali = kondisiFinal === 'Rusak Berat' ? 'Perbaikan' : 'Tersedia'
+
     const hariIni = new Date().toISOString().slice(0, 10)
     daftarPeminjaman.value[index] = {
       ...transaksi,
       tglKembali: hariIni,
       catatanKembali: catatanKembali.trim() || 'Dikembalikan dalam kondisi baik',
+      kondisiKembali: kondisiFinal,
       status: 'Dikembalikan'
     }
     simpanKeStorage()
-
-    asetStore.muatAset()
-    const asetTarget = asetStore.ambilAsetById(transaksi.kodeAset)
-    const kondisiFinal = kondisiTerbaru || (asetTarget ? asetTarget.kondisi : 'Baik')
-    const statusSetelahKembali = kondisiFinal === 'Rusak Berat' ? 'Perbaikan' : 'Tersedia'
 
     if (asetTarget) {
       asetStore.ubahAset(asetTarget.id, {
@@ -178,7 +252,7 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
       })
     }
 
-    return { sukses: true, statusAset: statusSetelahKembali }
+    return { sukses: true, statusAset: statusSetelahKembali, kondisiKembali: kondisiFinal }
   }
 
   return {
@@ -189,6 +263,8 @@ export const usePeminjamanStore = defineStore('peminjaman', () => {
     muatPeminjaman,
     riwayatPerAset,
     peminjamanAktifByAset,
+    sinkronkanKaryawan,
+    sinkronkanAset,
     catatPeminjaman,
     kembalikanAset
   }

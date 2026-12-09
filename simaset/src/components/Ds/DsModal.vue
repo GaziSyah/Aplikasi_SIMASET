@@ -11,7 +11,7 @@
           class="ds-modal-close"
           @click="$emit('update:modelValue', false)"
         >
-          X
+          <!-- Sengaja di kosongin, harusnya X disini -->
         </button>
       </div>
 

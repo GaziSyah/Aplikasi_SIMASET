@@ -30,8 +30,18 @@
       <div class="filter-search">
         <DsInput v-model="kataKunci" placeholder="Cari peminjam / aset / keperluan / catatan . . ." />
       </div>
-      <div class="filter-select">
-        <DsSelect v-model="filterStatus" :options="opsiFilterStatus" />
+      <div class="filter-select-row">
+        <div class="filter-select">
+          <DsSelect v-model="filterStatus" :options="opsiFilterStatus" />
+        </div>
+        <button
+          v-if="adaFilterAktif"
+          type="button"
+          class="btn-reset-hp"
+          @click="resetFilter"
+        >
+          Reset
+        </button>
       </div>
     </div>
 
@@ -369,6 +379,10 @@ const kataKunci = ref('')
 const filterStatus = ref('Semua')
 const halamanAktif = ref(1)
 const itemPerHalaman = 5
+
+const adaFilterAktif = computed(
+  () => Boolean(kataKunci.value.trim()) || filterStatus.value !== 'Semua'
+)
 
 const pesanSukses = ref('')
 const errorModal = ref('')
@@ -728,5 +742,37 @@ function simpanPengembalian() {
   background-color: #fef2f2;
   color: #b91c1c;
   border: 1px solid #fecaca;
+}
+
+.filter-select-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-reset-hp {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .btn-reset-hp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #334155;
+    background-color: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .btn-reset-hp:hover {
+    background-color: #e2e8f0;
+    color: #0f172a;
+  }
 }
 </style>

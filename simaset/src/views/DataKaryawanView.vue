@@ -10,10 +10,20 @@
 
     <div class="filter-bar">
       <div class="filter-search">
-        <DsInput v-model="kataKunci" placeholder="Cari nama / kode / email / alamat . . ." />
+        <DsInput v-model="kataKunci" placeholder="Cari nama / kode / email / alamat / role . . ." />
       </div>
-      <div class="filter-select">
-        <DsSelect v-model="filterDivisi" :options="opsiFilterDivisi" />
+      <div class="filter-select-row">
+        <div class="filter-select">
+          <DsSelect v-model="filterDivisi" :options="opsiFilterDivisi" />
+        </div>
+        <button
+          v-if="isSuperadmin && adaFilterAktif"
+          type="button"
+          class="btn-reset-hp"
+          @click="resetFilter"
+        >
+          Reset
+        </button>
       </div>
     </div>
 
@@ -219,6 +229,16 @@ const karyawanTersaring = ref([])
 const halamanAktif = ref(1)
 const itemPerHalaman = 5
 
+const isSuperadmin = computed(() => {
+  const raw = sessionStorage.getItem('simaset_user')
+  const user = raw ? JSON.parse(raw) : null
+  return Boolean(user && String(user.role || '').toLowerCase() === 'superadmin')
+})
+
+const adaFilterAktif = computed(
+  () => Boolean(kataKunci.value.trim()) || filterDivisi.value !== 'Semua'
+)
+
 // 3. State untuk kontrol modal (mode tambah/edit, pesan error/sukses, dan input khusus)
 const modalTerbuka = ref(false)
 const modeEdit = ref(false)
@@ -255,24 +275,26 @@ const opsiRole = [
   { value: 'Superadmin', label: 'Superadmin (Akses Penuh)' }
 ]
 
-// 6. Fungsi menyaring data berdasarkan nama, kode, email, alamat, dan dropdown divisi
+// 6. Fungsi menyaring data berdasarkan nama, kode, email, alamat, role, dan dropdown divisi
 function jalankanFilter() {
   const query = kataKunci.value.trim().toLowerCase()
   karyawanTersaring.value = daftarKaryawan.value.filter((item) => {
     const emailItem = (item.email || `${item.kode.toLowerCase()}@simaset.id`).toLowerCase()
     const alamatItem = (item.alamat || '').toLowerCase()
+    const roleItem = (item.role || '').toLowerCase()
     const cocokCari =
       item.nama.toLowerCase().includes(query) ||
       item.kode.toLowerCase().includes(query) ||
       emailItem.includes(query) ||
-      alamatItem.includes(query)
+      alamatItem.includes(query) ||
+      roleItem.includes(query)
     const cocokDivisi = filterDivisi.value === 'Semua' || item.divisi === filterDivisi.value
     return cocokCari && cocokDivisi
   })
   halamanAktif.value = 1
 }
 
-// 7. Fungsi reset filter untuk tombol di Empty State
+// 7. Fungsi reset filter untuk tombol di Empty State & tombol reset khusus HP
 function resetFilter() {
   kataKunci.value = ''
   filterDivisi.value = 'Semua'
@@ -433,7 +455,17 @@ function simpanKaryawan() {
       }
       form.password = passwordBaru.value.trim()
     }
+    const karyawanLama = daftarKaryawan.value.find((k) => k.kode === kodeAsliEdit.value)
+    const namaLama = karyawanLama ? karyawanLama.nama : form.nama
+
     ubahKaryawan(kodeAsliEdit.value, form)
+    peminjamanStore.sinkronkanKaryawan({
+      kode: form.kode,
+      namaLama,
+      nama: form.nama,
+      divisi: form.divisi
+    })
+    peminjamanStore.muatPeminjaman()
 
     // Sinkronkan sessionStorage & beritahu AppLayout jika akun sendiri diperbarui
     if (sedangEditAkunSendiri.value) {
@@ -502,5 +534,37 @@ function hapusKaryawan() {
   border-radius: 8px;
   padding: 8px 12px;
   line-height: 1.45;
+}
+
+.filter-select-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-reset-hp {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .btn-reset-hp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #334155;
+    background-color: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .btn-reset-hp:hover {
+    background-color: #e2e8f0;
+    color: #0f172a;
+  }
 }
 </style>

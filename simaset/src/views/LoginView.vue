@@ -221,21 +221,29 @@ function handleLogin() {
   position: relative;
 }
 
+.password-wrapper :deep(input) {
+  padding-right: 98px;
+}
+
 .toggle-pass-btn {
   position: absolute;
-  right: 12px;
-  bottom: 10px;
-  background: none;
+  right: 8px;
+  bottom: 7px;
+  z-index: 2;
+  background-color: #ffffff;
   border: none;
+  border-radius: 6px;
   font-size: 0.75rem;
   font-weight: 600;
   color: #2563eb;
   cursor: pointer;
-  padding: 2px 4px;
+  padding: 4px 8px;
+  line-height: 1.2;
 }
 
 .toggle-pass-btn:hover {
   text-decoration: underline;
+  background-color: #eff6ff;
 }
 
 .login-action {
