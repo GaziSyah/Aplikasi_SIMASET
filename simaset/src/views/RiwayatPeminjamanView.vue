@@ -1,6 +1,6 @@
 <template>
   <div class="page-section">
-    <!-- Header Judul & Tombol Catat Peminjaman (Sesuai Figma Frame 4) -->
+    <!-- Header Judul & Tombol Catat Peminjaman (Khusus Admin 2 / admin_pinjam & Superadmin) -->
     <div class="page-header">
       <div>
         <h2 class="page-title">Riwayat Peminjaman ({{ peminjamanStore.daftarPeminjaman.length }})</h2>
@@ -97,7 +97,7 @@
                 <th>ASET</th>
                 <th>PEMINJAM &amp; CATATAN</th>
                 <th>TGL PINJAM</th>
-                <th>TGL KEMBALI</th>
+                <th>ESTIMASI / KEMBALI</th>
                 <th>STATUS</th>
                 <th>AKSI</th>
               </tr>
@@ -114,7 +114,18 @@
                   </div>
                 </td>
                 <td>
-                  <div class="font-semibold" style="color:#0f172a;">{{ item.namaPeminjam }}</div>
+                  <button
+                    v-if="bisaLihatProfilPeminjam(item)"
+                    type="button"
+                    class="peminjam-profile-link"
+                    :title="`Lihat profil & histori peminjaman ${item.namaPeminjam}`"
+                    @click="bukaProfilPeminjam(item)"
+                  >
+                    {{ item.namaPeminjam }}
+                  </button>
+                  <div v-else class="font-semibold" style="color:#0f172a;">
+                    {{ item.namaPeminjam }}
+                  </div>
                   <div style="font-size:0.76rem; color:#94a3b8;">{{ item.divisi }}</div>
                   <div
                     v-if="item.keperluan || (item.status === 'Dikembalikan' && ambilCatatanKembali(item))"
@@ -129,22 +140,41 @@
                       v-if="item.keperluan"
                       :class="[
                         'riwayat-note',
-                        isLogMaintenance(item) ? 'riwayat-note--danger' : 'riwayat-note--pinjam'
+                        isMaintenanceRingan(item)
+                          ? 'riwayat-note--warning'
+                          : isLogMaintenance(item)
+                            ? 'riwayat-note--danger'
+                            : 'riwayat-note--pinjam'
                       ]"
                     >
-                      <strong>{{ isLogMaintenance(item) ? 'Maintenance:' : 'Keperluan:' }}</strong>
+                      <strong>{{ isMaintenanceRingan(item) ? 'Perbaikan Ringan:' : isLogMaintenance(item) ? 'Maintenance:' : 'Keperluan:' }}</strong>
                       {{ item.keperluan }}
                     </div>
                     <div
                       v-if="item.status === 'Dikembalikan' && ambilCatatanKembali(item)"
                       :class="[
                         'riwayat-note',
-                        isCatatanRusak(ambilCatatanKembali(item))
+                        tipeCatatanKembali(item) === 'danger'
                           ? 'riwayat-note--danger'
-                          : 'riwayat-note--kembali'
+                          : tipeCatatanKembali(item) === 'warning'
+                            ? 'riwayat-note--warning'
+                            : 'riwayat-note--kembali'
                       ]"
                     >
-                      <strong>Catatan Kembali:</strong> {{ ambilCatatanKembali(item) }}
+                      <strong>{{ isLogMaintenance(item) ? 'Hasil Perbaikan:' : 'Catatan Kembali:' }}</strong>
+                      {{ ambilCatatanKembali(item) }}
+                      <span
+                        v-if="tipeCatatanKembali(item) === 'danger'"
+                        class="kondisi-kembali-tag kondisi-kembali-tag--danger"
+                      >
+                        • rusak berat
+                      </span>
+                      <span
+                        v-else-if="tipeCatatanKembali(item) === 'warning'"
+                        class="kondisi-kembali-tag kondisi-kembali-tag--warning"
+                      >
+                        • perlu perbaikan
+                      </span>
                     </div>
                   </div>
                 </td>
@@ -152,14 +182,31 @@
                   {{ formatTanggal(item.tglPinjam) }}
                 </td>
                 <td class="text-nowrap" style="color:#64748b;">
-                  {{ item.tglKembali ? formatTanggal(item.tglKembali) : '-' }}
+                  <template v-if="item.tglKembali">
+                    <span style="color:#15803d; font-weight:600;">
+                      {{ formatTanggal(item.tglKembali) }}
+                    </span>
+                  </template>
+                  <template v-else-if="item.status === 'Dipinjamkan' && punyaEstimasiKembali(item)">
+                    <span
+                      :class="[
+                        'estimasi-table-badge',
+                        isTransaksiTerlambat(item) ? 'estimasi-table-badge--late' : ''
+                      ]"
+                    >
+                      Est: {{ formatTanggal(item.estimasiKembali) }}
+                    </span>
+                  </template>
+                  <span v-else>-</span>
                 </td>
                 <td class="text-nowrap">
                   <span
                     :class="[
                       'status-pill',
                       item.status === 'Maintenance'
-                        ? 'status-pill--red'
+                        ? isMaintenanceRingan(item)
+                          ? 'status-pill--yellow'
+                          : 'status-pill--red'
                         : warnaStatus(item.status)
                     ]"
                   >
@@ -179,7 +226,7 @@
                     <button
                       type="button"
                       class="action-link"
-                      @click="router.push(`/aset/${item.kodeAset}`)"
+                      @click="bukaDetailAset(item.kodeAset)"
                     >
                       Detail -&gt;
                     </button>
@@ -199,11 +246,11 @@
       </div>
     </DsCard>
 
-    <!-- MODAL 1: Catat Peminjaman Aset (Sesuai Figma Frame 6) -->
+    <!-- MODAL 1: Catat Peminjaman Aset -->
     <DsModal
       v-model="modalPinjamTerbuka"
       title="Catat Peminjaman Aset"
-      subtitle="Isi data peminjam dan tanggal peminjaman aset di bawah ini"
+      subtitle="Pilih aset tersedia dan karyawan terdaftar (maksimal 2 aset aktif per karyawan)"
     >
       <form class="form-stack" @submit.prevent="simpanPeminjaman">
         <div v-if="errorModal" class="alert-error">{{ errorModal }}</div>
@@ -269,13 +316,13 @@
         </div>
 
         <div class="form-row-2">
-          <!-- Dropdown Kustom Nama Peminjam -->
+          <!-- Strict Autocomplete + Auto-Fill Nama Peminjam -->
           <div class="combo-wrap">
             <div class="combo-input-box">
               <DsInput
                 v-model="formPinjam.namaPeminjam"
                 label="Nama Peminjam"
-                placeholder="Ketik nama / pilih karyawan . . ."
+                placeholder="Ketik nama / kode karyawan . . ."
                 @focus="bukaDropdownKaryawan"
                 @input="dropdownKaryawanTerbuka = true"
                 @blur="tutupDropdownKaryawanTunda"
@@ -319,11 +366,29 @@
                       <span class="combo-item-title">{{ k.nama }} ({{ k.kode }})</span>
                       <span class="combo-item-sub">{{ k.divisi }}</span>
                     </div>
-                    <span v-if="formPinjam.kodeKaryawan === k.kode" class="combo-check">✓</span>
+                    <div class="combo-item-right">
+                      <span
+                        :class="[
+                          'quota-mini-pill',
+                          infoKuotaKaryawan(k).penuh
+                            ? 'quota-mini-pill--full'
+                            : infoKuotaKaryawan(k).jumlahAktif > 0
+                              ? 'quota-mini-pill--warn'
+                              : 'quota-mini-pill--ok'
+                        ]"
+                      >
+                        {{
+                          infoKuotaKaryawan(k).penuh
+                            ? `Penuh ${infoKuotaKaryawan(k).jumlahAktif}/${infoKuotaKaryawan(k).batas}`
+                            : `${infoKuotaKaryawan(k).jumlahAktif}/${infoKuotaKaryawan(k).batas} aktif`
+                        }}
+                      </span>
+                      <span v-if="formPinjam.kodeKaryawan === k.kode" class="combo-check">✓</span>
+                    </div>
                   </button>
                 </div>
-                <div v-else class="combo-dropdown-empty">
-                  Simpan nama peminjam manual: <strong>"{{ formPinjam.namaPeminjam.trim() }}"</strong>
+                <div v-else class="combo-dropdown-empty combo-dropdown-empty--danger">
+                  Karyawan <strong>"{{ formPinjam.namaPeminjam.trim() }}"</strong> tidak terdaftar di data karyawan.
                 </div>
               </div>
             </div>
@@ -332,8 +397,54 @@
           <DsInput
             v-model="formPinjam.divisi"
             label="Divisi / Departemen"
-            placeholder="Otomatis / ketik divisi"
+            placeholder="Terisi otomatis dari data karyawan"
           />
+        </div>
+
+        <!-- Peringatan Jika Nama Diketik Belum Terpilih dari Daftar Karyawan -->
+        <div
+          v-if="formPinjam.namaPeminjam.trim() && !karyawanTerpilih"
+          class="quota-banner quota-banner--danger"
+        >
+          <div class="quota-banner-warn">
+            Pilih karyawan dari daftar saran agar kuota peminjaman dan riwayat profil tercatat akurat.
+          </div>
+        </div>
+
+        <!-- Indikator Kuota Peminjaman Karyawan Terpilih -->
+        <div
+          v-else-if="kuotaPeminjamTerpilih"
+          :class="[
+            'quota-banner',
+            kuotaPeminjamTerpilih.penuh ? 'quota-banner--danger' : 'quota-banner--info'
+          ]"
+        >
+          <div class="quota-banner-head">
+            <span>
+              Kuota Peminjaman Aktif ({{ karyawanTerpilih.nama }}):
+              <strong>{{ kuotaPeminjamTerpilih.jumlahAktif }} / {{ kuotaPeminjamTerpilih.batas }} aset</strong>
+            </span>
+            <span class="quota-banner-badge">
+              {{
+                kuotaPeminjamTerpilih.penuh
+                  ? 'Batas Maksimal Tercapai'
+                  : `Sisa kuota: ${kuotaPeminjamTerpilih.sisa}`
+              }}
+            </span>
+          </div>
+          <div v-if="kuotaPeminjamTerpilih.daftarAktif.length > 0" class="quota-banner-list">
+            Sedang dipinjam:
+            <strong>
+              {{
+                kuotaPeminjamTerpilih.daftarAktif
+                  .map((item) => `${item.namaAset} (${item.kodeAset})`)
+                  .join(', ')
+              }}
+            </strong>
+          </div>
+          <div v-if="kuotaPeminjamTerpilih.penuh" class="quota-banner-warn">
+            Karyawan ini harus mengembalikan minimal 1 aset terlebih dahulu sebelum meminjam aset baru.
+          </div>
         </div>
 
         <!-- Baris Input Tanggal dengan Tombol Kalender Eksplisit -->
@@ -398,7 +509,15 @@
           <DsButton type="button" variant="secondary" size="medium" @click="modalPinjamTerbuka = false">
             Batal
           </DsButton>
-          <DsButton type="submit" variant="primary" size="medium">
+          <DsButton
+            type="submit"
+            variant="primary"
+            size="medium"
+            :disabled="
+              !karyawanTerpilih ||
+              Boolean(kuotaPeminjamTerpilih && kuotaPeminjamTerpilih.penuh)
+            "
+          >
             Simpan Peminjaman
           </DsButton>
         </div>
@@ -416,6 +535,13 @@
           <div><strong>Aset:</strong> {{ transaksiDipilih.namaAset }} ({{ transaksiDipilih.kodeAset }})</div>
           <div><strong>Peminjam:</strong> {{ transaksiDipilih.namaPeminjam }} ({{ transaksiDipilih.divisi }})</div>
           <div><strong>Tanggal Pinjam:</strong> {{ formatTanggal(transaksiDipilih.tglPinjam) }}</div>
+          <div v-if="punyaEstimasiKembali(transaksiDipilih)">
+            <strong>Estimasi Kembali:</strong>
+            <span :style="isTransaksiTerlambat(transaksiDipilih) ? 'color:#b91c1c; font-weight:700;' : ''">
+              {{ formatTanggal(transaksiDipilih.estimasiKembali) }}
+              {{ isTransaksiTerlambat(transaksiDipilih) ? '(Melewati Estimasi)' : '' }}
+            </span>
+          </div>
           <div v-if="transaksiDipilih.keperluan">
             <strong>Keperluan Pinjam:</strong> {{ transaksiDipilih.keperluan }}
           </div>
@@ -452,11 +578,12 @@
 
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAsetStore } from '../stores/asetStore'
-import { usePeminjamanStore } from '../stores/peminjamanStore'
+import { usePeminjamanStore, ambilTanggalHariIniLokal } from '../stores/peminjamanStore'
 import { useKaryawan } from '../composables/useKaryawan'
 import { useFormat } from '../composables/useFormat'
+import { useAuth } from '../composables/useAuth'
 import DsButton from '../components/Ds/DsButton.vue'
 import DsCard from '../components/Ds/DsCard.vue'
 import DsInput from '../components/Ds/DsInput.vue'
@@ -464,14 +591,16 @@ import DsSelect from '../components/Ds/DsSelect.vue'
 import DsModal from '../components/Ds/DsModal.vue'
 import DsPagination from '../components/Ds/DsPagination.vue'
 
-// 1. Inisialisasi router, Pinia store, & composables
+// 1. Inisialisasi route, router, Pinia store, & composables
 const router = useRouter()
+const route = useRoute()
 const asetStore = useAsetStore()
 const peminjamanStore = usePeminjamanStore()
 const { daftarKaryawan, muatKaryawan } = useKaryawan()
 const { formatTanggal, warnaStatus } = useFormat()
+const { bisaKelolaPeminjaman: bisaKelolaTransaksi } = useAuth()
 
-// Helper aman membaca catatan pengembalian & deteksi maintenance
+// 2. Helper aman membaca catatan pengembalian, deteksi kondisi rusak/maintenance, & navigasi
 function ambilCatatanKembali(item) {
   if (!item) return ''
   return (item.catatanPengembalian || item.catatanKembali || item.catatan || '').trim()
@@ -481,22 +610,85 @@ function isLogMaintenance(item) {
   return Boolean(item?.isMaintenance || item?.status === 'Maintenance' || item?.kodePeminjam === 'MAINTENANCE')
 }
 
-function isCatatanRusak(teks) {
-  return /rusak|cacat|perbaik|maintenance/i.test(String(teks || ''))
+function isMaintenanceRingan(item) {
+  return isLogMaintenance(item) && String(item?.kondisiAwal || '').toLowerCase() === 'rusak ringan'
 }
 
-// 2. Cek hak akses role user login (Admin & Superadmin bisa catat peminjaman & pengembalian)
-const bisaKelolaTransaksi = computed(() => {
-  const raw = sessionStorage.getItem('simaset_user')
-  const user = raw ? JSON.parse(raw) : null
-  return user && ['superadmin', 'admin'].includes(user.role)
-})
+function tipeCatatanKembali(item) {
+  const kondisi = String(item?.kondisiKembali || '').toLowerCase()
+  const catatan = ambilCatatanKembali(item).toLowerCase()
 
-// 3. State filter, pencarian, paginasi, dan modal
+  if (kondisi === 'rusak berat' || /rusak berat|patah|pecah|hancur|total/i.test(catatan)) {
+    return 'danger'
+  }
+  if (kondisi === 'rusak ringan' || /rusak ringan|retak|lecet|perlu perbaikan/i.test(catatan)) {
+    return 'warning'
+  }
+  return 'kembali'
+}
+
+function punyaEstimasiKembali(item) {
+  const est = String(item?.estimasiKembali || '').trim()
+  return Boolean(est && est !== '-')
+}
+
+function isTransaksiTerlambat(item) {
+  if (item?.status !== 'Dipinjamkan' || !punyaEstimasiKembali(item)) return false
+  return String(item.estimasiKembali).trim() < ambilTanggalHariIniLokal()
+}
+
+function cariKodeKaryawanTransaksi(item) {
+  if (!item || isLogMaintenance(item)) return ''
+  const kodeLangsung = String(item.kodePeminjam || '').trim().toUpperCase()
+  if (kodeLangsung && kodeLangsung !== '-' && kodeLangsung !== 'MANUAL') {
+    const adaDiMaster = daftarKaryawan.value.some(
+      (k) => String(k.kode || '').trim().toUpperCase() === kodeLangsung
+    )
+    if (adaDiMaster) return kodeLangsung
+  }
+
+  const namaTarget = String(item.namaPeminjam || '').trim().toLowerCase()
+  const cocokNama = daftarKaryawan.value.find(
+    (k) => String(k.nama || '').trim().toLowerCase() === namaTarget
+  )
+  return cocokNama ? cocokNama.kode : ''
+}
+
+function bisaLihatProfilPeminjam(item) {
+  return Boolean(bisaKelolaTransaksi.value && cariKodeKaryawanTransaksi(item))
+}
+
+function susunQueryRiwayat(denganFrom = false) {
+  const query = {}
+  if (denganFrom) query.from = 'riwayat'
+  if (halamanAktif.value > 1) query.page = String(halamanAktif.value)
+  if (kataKunci.value.trim()) query.q = kataKunci.value.trim()
+  if (filterStatus.value !== 'Semua') query.status = filterStatus.value
+  return query
+}
+
+function bukaProfilPeminjam(item) {
+  const kode = cariKodeKaryawanTransaksi(item)
+  if (!kode) return
+  router.push({
+    path: `/karyawan/${kode}`,
+    query: susunQueryRiwayat(true)
+  })
+}
+
+function bukaDetailAset(kodeAset) {
+  router.push({
+    path: `/aset/${kodeAset}`,
+    query: susunQueryRiwayat(true)
+  })
+}
+
+// 3. State filter, pencarian, paginasi (dipulihkan dari URL query), dan modal
 const isLoading = ref(true)
-const kataKunci = ref('')
-const filterStatus = ref('Semua')
-const halamanAktif = ref(1)
+const kataKunci = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const filterStatus = ref(typeof route.query.status === 'string' ? route.query.status : 'Semua')
+const halamanAwalQuery = Number(route.query.page)
+const halamanAktif = ref(Number.isInteger(halamanAwalQuery) && halamanAwalQuery > 0 ? halamanAwalQuery : 1)
 const itemPerHalaman = 5
 
 const adaFilterAktif = computed(
@@ -509,7 +701,6 @@ const modalPinjamTerbuka = ref(false)
 const modalKembaliTerbuka = ref(false)
 const transaksiDipilih = ref(null)
 
-// State & Ref untuk custom dropdown & kalender tanggal
 const dropdownAsetTerbuka = ref(false)
 const dropdownKaryawanTerbuka = ref(false)
 const boxTglPinjamRef = ref(null)
@@ -530,12 +721,16 @@ function bukaKalender(wrapperEl) {
   }
 }
 
-// 4. Muat seluruh store saat halaman dibuka
+// 4. Muat seluruh store saat halaman dibuka & pastikan halaman aktif valid
 onMounted(() => {
   setTimeout(() => {
     asetStore.muatAset()
     peminjamanStore.muatPeminjaman()
     muatKaryawan()
+    const totalHalaman = Math.max(1, Math.ceil(transaksiTersaring.value.length / itemPerHalaman))
+    if (halamanAktif.value > totalHalaman) {
+      halamanAktif.value = totalHalaman
+    }
     isLoading.value = false
   }, 250)
 })
@@ -599,6 +794,42 @@ function pilihAset(asetItem) {
   dropdownAsetTerbuka.value = false
 }
 
+// 7. Strict autocomplete & cek kuota karyawan terdaftar
+function infoKuotaKaryawan(karyawanItem) {
+  return peminjamanStore.cekKuotaKaryawan(karyawanItem.kode, karyawanItem.nama)
+}
+
+function cariKaryawanDariInput(teksInput) {
+  const bersih = teksInput.trim().replace(/\s+/g, ' ').toLowerCase()
+  if (!bersih) return null
+  return (
+    daftarKaryawan.value.find(
+      (k) =>
+        `${k.nama} (${k.kode})`.toLowerCase() === bersih ||
+        k.nama.trim().toLowerCase() === bersih ||
+        k.kode.trim().toLowerCase() === bersih
+    ) || null
+  )
+}
+
+const karyawanTerpilih = computed(() => {
+  if (formPinjam.kodeKaryawan) {
+    const byKode = daftarKaryawan.value.find(
+      (k) => k.kode.toLowerCase() === formPinjam.kodeKaryawan.toLowerCase()
+    )
+    if (byKode) return byKode
+  }
+  return cariKaryawanDariInput(formPinjam.namaPeminjam)
+})
+
+const kuotaPeminjamTerpilih = computed(() => {
+  if (!karyawanTerpilih.value) return null
+  return peminjamanStore.cekKuotaKaryawan(
+    karyawanTerpilih.value.kode,
+    karyawanTerpilih.value.nama
+  )
+})
+
 const karyawanSaranTersaring = computed(() => {
   const kata = String(formPinjam.namaPeminjam || '').trim().toLowerCase()
   if (!kata) return daftarKaryawan.value
@@ -638,7 +869,7 @@ function pilihKaryawan(karyawanItem) {
   dropdownKaryawanTerbuka.value = false
 }
 
-// 7. State Form Modal Peminjaman & Pengembalian (aset & peminjam sama-sama bisa diketik/dipilih)
+// 8. State Form Modal Peminjaman & Pengembalian serta sinkronisasi input
 const formPinjam = reactive({
   inputAset: '',
   kodeAset: '',
@@ -655,7 +886,6 @@ const formKembali = reactive({
   catatan: ''
 })
 
-// Cocokkan input aset ke daftarAset di store (menerima format "AST-001 - Nama", "AST-001", atau "Nama")
 function cariAsetDariInput(teksInput) {
   const bersih = teksInput.trim().toLowerCase()
   if (!bersih) return null
@@ -677,20 +907,6 @@ watch(
   }
 )
 
-// Cocokkan input nama peminjam ke daftarKaryawan (jika cocok otomatis isi kode & divisi)
-function cariKaryawanDariInput(teksInput) {
-  const bersih = teksInput.trim().toLowerCase()
-  if (!bersih) return null
-  return (
-    daftarKaryawan.value.find(
-      (k) =>
-        `${k.nama} (${k.kode})`.toLowerCase() === bersih ||
-        k.nama.toLowerCase() === bersih ||
-        k.kode.toLowerCase() === bersih
-    ) || null
-  )
-}
-
 watch(
   () => formPinjam.namaPeminjam,
   (nilaiBaru) => {
@@ -700,11 +916,12 @@ watch(
       formPinjam.divisi = cocok.divisi
     } else {
       formPinjam.kodeKaryawan = ''
+      formPinjam.divisi = ''
     }
   }
 )
 
-// 8. Filter & Paginasi Reaktif dari peminjamanStore (mencakup pencarian keperluan & catatan)
+// 9. Filter & Paginasi Reaktif dari peminjamanStore (pertahankan halaman saat transaksi berubah)
 const transaksiTersaring = computed(() => {
   const query = kataKunci.value.trim().toLowerCase()
   return peminjamanStore.daftarPeminjaman.filter((item) => {
@@ -732,6 +949,19 @@ const transaksiTersaring = computed(() => {
 
 watch([kataKunci, filterStatus], () => {
   halamanAktif.value = 1
+  router.replace({ query: susunQueryRiwayat(false) })
+})
+
+watch(halamanAktif, () => {
+  if (isLoading.value) return
+  router.replace({ query: susunQueryRiwayat(false) })
+})
+
+watch(transaksiTersaring, (daftarBaru) => {
+  const totalHalaman = Math.max(1, Math.ceil(daftarBaru.length / itemPerHalaman))
+  if (halamanAktif.value > totalHalaman) {
+    halamanAktif.value = totalHalaman
+  }
 })
 
 const transaksiPerHalaman = computed(() => {
@@ -744,20 +974,19 @@ function resetFilter() {
   filterStatus.value = 'Semua'
 }
 
-// 9. Buka Modal Catat Peminjaman dengan state reset bersih
+// 10. Buka Modal & Simpan Catat Peminjaman (menggunakan tanggal lokal WIB)
 function bukaModalPinjam() {
   errorModal.value = ''
   pesanSukses.value = ''
   dropdownAsetTerbuka.value = false
   dropdownKaryawanTerbuka.value = false
-  const hariIni = new Date().toISOString().slice(0, 10)
   Object.assign(formPinjam, {
     inputAset: '',
     kodeAset: '',
     namaPeminjam: '',
     kodeKaryawan: '',
     divisi: '',
-    tglPinjam: hariIni,
+    tglPinjam: ambilTanggalHariIniLokal(),
     estimasiKembali: '',
     keperluan: ''
   })
@@ -781,9 +1010,8 @@ function simpanPeminjaman() {
     return
   }
 
-  const namaInput = formPinjam.namaPeminjam.trim()
-  if (!namaInput) {
-    errorModal.value = 'Nama peminjam wajib diisi atau dipilih.'
+  if (!karyawanTerpilih.value) {
+    errorModal.value = 'Peminjam wajib dipilih dari daftar karyawan yang terdaftar.'
     return
   }
   if (!formPinjam.tglPinjam) {
@@ -795,15 +1023,11 @@ function simpanPeminjaman() {
     return
   }
 
-  const karyawan = cariKaryawanDariInput(namaInput)
-  const namaFinal = karyawan ? karyawan.nama : namaInput
-  const divisiFinal = formPinjam.divisi.trim() || (karyawan ? karyawan.divisi : '-')
-
   const hasil = peminjamanStore.catatPeminjaman({
     kodeAset: asetDipilih.id,
-    kodePeminjam: karyawan ? karyawan.kode : 'MANUAL',
-    namaPeminjam: namaFinal,
-    divisi: divisiFinal,
+    kodePeminjam: karyawanTerpilih.value.kode,
+    namaPeminjam: karyawanTerpilih.value.nama,
+    divisi: formPinjam.divisi.trim() || karyawanTerpilih.value.divisi,
     tglPinjam: formPinjam.tglPinjam,
     estimasiKembali: formPinjam.estimasiKembali,
     keperluan: formPinjam.keperluan.trim()
@@ -820,7 +1044,7 @@ function simpanPeminjaman() {
   pesanSukses.value = `Peminjaman ${hasil.data.namaAset} oleh ${hasil.data.namaPeminjam} berhasil dicatat.`
 }
 
-// 10. Buka Modal Konfirmasi Pengembalian dari tabel Riwayat
+// 11. Buka Modal & Simpan Pengembalian (menggunakan logika terpusat di peminjamanStore)
 function bukaModalKembali(transaksi) {
   pesanSukses.value = ''
   transaksiDipilih.value = transaksi
@@ -833,47 +1057,21 @@ function bukaModalKembali(transaksi) {
 function simpanPengembalian() {
   if (!transaksiDipilih.value) return
   const catatanBersih = formKembali.catatan.trim()
+  const namaAset = transaksiDipilih.value.namaAset
+  const kodeAset = transaksiDipilih.value.kodeAset
+
   const hasil = peminjamanStore.kembalikanAset(
     transaksiDipilih.value.id,
     catatanBersih,
     formKembali.kondisi
   )
+
   if (hasil.sukses) {
-    if (catatanBersih && !ambilCatatanKembali(transaksiDipilih.value)) {
-      transaksiDipilih.value.catatanPengembalian = catatanBersih
-    }
-
-    // Jika dikembalikan Rusak Berat, otomatis buat log Maintenance merah juga
-    if (hasil.statusAset === 'Perbaikan') {
-      const hariIni = new Date().toISOString().slice(0, 10)
-      peminjamanStore.daftarPeminjaman.unshift({
-        id: `MNT-${Date.now()}`,
-        kodeAset: transaksiDipilih.value.kodeAset,
-        namaAset: transaksiDipilih.value.namaAset,
-        kodePeminjam: 'MAINTENANCE',
-        namaPeminjam: 'Tim Maintenance / IT',
-        divisi: 'Perbaikan Inventaris',
-        tglPinjam: hariIni,
-        estimasiKembali: '',
-        tglKembali: '',
-        keperluan: catatanBersih
-          ? `Barang rusak dan lagi diperbaiki (${catatanBersih})`
-          : 'Barang rusak dan lagi diperbaiki',
-        catatanPengembalian: '',
-        isMaintenance: true,
-        status: 'Maintenance'
-      })
-    }
-
-    localStorage.setItem(
-      'simaset_peminjaman',
-      JSON.stringify(peminjamanStore.daftarPeminjaman)
-    )
     modalKembaliTerbuka.value = false
     pesanSukses.value =
       hasil.statusAset === 'Perbaikan'
-        ? `Aset ${transaksiDipilih.value.namaAset} (${transaksiDipilih.value.kodeAset}) dikembalikan dengan kondisi Rusak Berat dan otomatis masuk status Maintenance.`
-        : `Aset ${transaksiDipilih.value.namaAset} (${transaksiDipilih.value.kodeAset}) telah ditandai Dikembalikan dan kini berstatus Tersedia.`
+        ? `Aset ${namaAset} (${kodeAset}) dikembalikan dengan kondisi Rusak Berat dan otomatis masuk status Maintenance.`
+        : `Aset ${namaAset} (${kodeAset}) telah ditandai Dikembalikan dan kini berstatus Tersedia.`
     transaksiDipilih.value = null
   }
 }
@@ -892,6 +1090,41 @@ function simpanPengembalian() {
   border-radius: 6px;
   background-color: #eff6ff;
   flex-shrink: 0;
+}
+
+.estimasi-table-badge {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #b45309;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.estimasi-table-badge--late {
+  color: #b91c1c;
+  background-color: #fef2f2;
+  border-color: #fecaca;
+}
+
+.peminjam-profile-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  color: #2563eb;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+}
+
+.peminjam-profile-link:hover {
+  color: #1d4ed8;
+  text-decoration: underline;
 }
 
 .aksi-group {
@@ -960,10 +1193,31 @@ function simpanPengembalian() {
   border: 1px solid #bbf7d0;
 }
 
+.riwayat-note--warning {
+  background-color: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+}
+
 .riwayat-note--danger {
   background-color: #fef2f2;
   color: #b91c1c;
   border: 1px solid #fecaca;
+}
+
+.kondisi-kembali-tag {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.kondisi-kembali-tag--warning {
+  color: #ea580c;
+}
+
+.kondisi-kembali-tag--danger {
+  color: #dc2626;
 }
 
 /* Custom Combobox Dropdown (Pilih Aset & Nama Peminjam) */
@@ -1072,6 +1326,36 @@ function simpanPengembalian() {
   white-space: nowrap;
 }
 
+.combo-item-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.quota-mini-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.quota-mini-pill--ok {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+
+.quota-mini-pill--warn {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.quota-mini-pill--full {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
 .combo-dropdown-item:hover {
   background-color: #2563eb;
   color: #ffffff;
@@ -1099,6 +1383,59 @@ function simpanPengembalian() {
   font-size: 0.78rem;
   line-height: 1.3;
   color: #475569;
+}
+
+.combo-dropdown-empty--danger {
+  background-color: #fef2f2;
+  color: #b91c1c;
+}
+
+/* Kotak Info Kuota Peminjaman */
+.quota-banner {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.quota-banner--info {
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e3a8a;
+}
+
+.quota-banner--danger {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.quota-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quota-banner-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.75);
+}
+
+.quota-banner-list {
+  font-size: 0.74rem;
+}
+
+.quota-banner-warn {
+  font-size: 0.74rem;
+  font-weight: 600;
 }
 
 /* Date Field dengan Tombol Kalender Eksplisit */

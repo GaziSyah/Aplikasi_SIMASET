@@ -61,6 +61,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useKaryawan } from '../composables/useKaryawan'
+import { labelRoleTampil } from '../composables/useAuth'
 import DsCard from '../components/Ds/DsCard.vue'
 import DsInput from '../components/Ds/DsInput.vue'
 import DsButton from '../components/Ds/DsButton.vue'
@@ -114,14 +115,15 @@ function handleLogin() {
     return
   }
 
+  const roleNormal = cocok.role.toLowerCase()
   sessionStorage.setItem(
     'simaset_user',
     JSON.stringify({
       kode: cocok.kode,
       email: cocok.email || `${cocok.kode.toLowerCase()}@simaset.id`,
       nama: cocok.nama,
-      role: cocok.role.toLowerCase(),
-      jabatan: `${cocok.role} - ${cocok.divisi}`
+      role: roleNormal,
+      jabatan: `${labelRoleTampil(roleNormal)} - ${cocok.divisi}`
     })
   )
 

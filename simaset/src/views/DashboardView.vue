@@ -1,5 +1,9 @@
 <template>
-  <div class="dashboard-page">
+  <!-- Tampilan 1 Modul Terpadu Khusus Admin 2 (admin_pinjam) -->
+  <ModulPeminjamanAdmin v-if="isAdminPeminjaman" />
+
+  <!-- Tampilan Dashboard Ringkasan Standar untuk Superadmin, Admin Aset, Admin Karyawan, & Staff -->
+  <div v-else class="dashboard-page">
     <!-- Header Baris Judul & Tombol Tambah Aset -->
     <div class="dash-header">
       <div>
@@ -14,6 +18,38 @@
       >
         + Tambah Aset
       </DsButton>
+    </div>
+
+    <!-- Banner Notifikasi Kondisi Barang Rusak & Maintenance (Khusus Superadmin & Admin Aset) -->
+    <div
+      v-if="tampilNotifKondisiAset && asetStore.totalNotifKondisi > 0"
+      :class="[
+        'kondisi-banner',
+        asetStore.asetMaintenance.length > 0
+          ? 'kondisi-banner--danger'
+          : 'kondisi-banner--warning'
+      ]"
+    >
+      <div class="kondisi-banner-left">
+        <div class="kondisi-banner-icon">!</div>
+        <div>
+          <div class="kondisi-banner-title">
+            Perhatian: {{ asetStore.totalNotifKondisi }} Aset Memerlukan Tindak Lanjut Kondisi
+          </div>
+          <div class="kondisi-banner-desc">
+            <span>{{ ringkasanKondisiTeks }}</span>
+            <span v-if="daftarNamaBermasalah"> — <strong>{{ daftarNamaBermasalah }}</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="kondisi-banner-btn"
+        @click="lihatAsetBermasalah"
+      >
+        Cek Aset -&gt;
+      </button>
     </div>
 
     <!-- 4 Kartu Statistik Menggunakan Komponen Reusable DsStatCard -->
@@ -151,6 +187,10 @@
         <div v-if="asetStore.jumlahPerbaikan > 0" class="maintenance-alert">
           {{ asetStore.jumlahPerbaikan }} aset sedang dalam perbaikan
         </div>
+
+        <div v-if="asetStore.asetRusakRingan.length > 0" class="rusak-ringan-alert">
+          {{ asetStore.asetRusakRingan.length }} aset berstatus kondisi Rusak Ringan
+        </div>
       </DsCard>
     </div>
   </div>
@@ -162,15 +202,23 @@ import { useRouter } from 'vue-router'
 import { useAsetStore } from '../stores/asetStore'
 import { usePeminjamanStore } from '../stores/peminjamanStore'
 import { useFormat } from '../composables/useFormat'
+import { useAuth } from '../composables/useAuth'
+import ModulPeminjamanAdmin from '../components/ModulPeminjamanAdmin.vue'
 import DsCard from '../components/Ds/DsCard.vue'
 import DsButton from '../components/Ds/DsButton.vue'
 import DsStatCard from '../components/Ds/DsStatCard.vue'
 
-// 1. Inisialisasi router, Pinia store, & composable format
+// 1. Inisialisasi router, Pinia store, & composable
 const router = useRouter()
 const asetStore = useAsetStore()
 const peminjamanStore = usePeminjamanStore()
 const { formatTanggal, warnaStatus } = useFormat()
+const { userAktif, bisaKelolaAset } = useAuth()
+
+const isAdminPeminjaman = computed(() => userAktif.value?.role === 'admin_pinjam')
+const tampilNotifKondisiAset = computed(() =>
+  ['superadmin', 'admin_aset'].includes(userAktif.value?.role)
+)
 
 // 2. Muat data aset dan transaksi peminjaman saat halaman dibuka
 onMounted(() => {
@@ -178,12 +226,42 @@ onMounted(() => {
   peminjamanStore.muatPeminjaman()
 })
 
-// 3. Cek role user untuk hak akses tombol "+ Tambah Aset" (Admin & Superadmin)
-const bisaKelolaAset = computed(() => {
-  const raw = sessionStorage.getItem('simaset_user')
-  const user = raw ? JSON.parse(raw) : null
-  return user && ['superadmin', 'admin'].includes(user.role)
+// 3. Ringkasan teks banner notifikasi kondisi aset rusak / maintenance
+const ringkasanKondisiTeks = computed(() => {
+  const bagian = []
+  if (asetStore.asetMaintenance.length > 0) {
+    bagian.push(`${asetStore.asetMaintenance.length} aset dalam perbaikan / rusak berat`)
+  }
+  if (asetStore.asetRusakRingan.length > 0) {
+    bagian.push(`${asetStore.asetRusakRingan.length} aset kondisi rusak ringan`)
+  }
+  return bagian.join(', ')
 })
+
+const daftarNamaBermasalah = computed(() => {
+  const daftar = asetStore.asetBermasalah
+  if (daftar.length === 0) return ''
+  const tampil = daftar.slice(0, 3).map((item) => `${item.nama} (${item.id})`)
+  const sisa = daftar.length - tampil.length
+  return sisa > 0 ? `${tampil.join(', ')}, +${sisa} lainnya` : tampil.join(', ')
+})
+
+// Arahkan tombol Cek Aset ke filter gabungan PerluTindakLanjut (Maintenance + Rusak Ringan)
+function lihatAsetBermasalah() {
+  const adaMaintenance = asetStore.asetMaintenance.length > 0
+  const adaRusakRingan = asetStore.asetRusakRingan.length > 0
+  const statusFilter =
+    adaMaintenance && adaRusakRingan
+      ? 'PerluTindakLanjut'
+      : adaMaintenance
+        ? 'Perbaikan'
+        : 'Rusak Ringan'
+
+  router.push({
+    path: '/aset',
+    query: { status: statusFilter }
+  })
+}
 
 // 4. Ambil maksimal 4 transaksi peminjaman terbaru & hitung persentase komposisi
 const aktivitasTerbaru = computed(() => peminjamanStore.daftarPeminjaman.slice(0, 4))
@@ -220,6 +298,99 @@ function persenStatus(jumlah) {
   margin: 4px 0 0 0;
   font-size: 0.85rem;
   color: #64748b;
+}
+
+/* Banner Notifikasi Kondisi Aset Rusak & Maintenance */
+.kondisi-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  flex-wrap: wrap;
+}
+
+.kondisi-banner--danger {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.kondisi-banner--warning {
+  background-color: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.kondisi-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.kondisi-banner-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-weight: 800;
+  font-size: 0.92rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.kondisi-banner--danger .kondisi-banner-icon {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.kondisi-banner--warning .kondisi-banner-icon {
+  background-color: #f59e0b;
+  color: #ffffff;
+}
+
+.kondisi-banner-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.kondisi-banner-desc {
+  margin-top: 2px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  opacity: 0.92;
+}
+
+.kondisi-banner-btn {
+  padding: 7px 13px;
+  border-radius: 7px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: opacity 0.15s ease;
+}
+
+.kondisi-banner--danger .kondisi-banner-btn {
+  background-color: #dc2626;
+  border: 1px solid #b91c1c;
+  color: #ffffff;
+}
+
+.kondisi-banner--warning .kondisi-banner-btn {
+  background-color: #d97706;
+  border: 1px solid #b45309;
+  color: #ffffff;
+}
+
+.kondisi-banner-btn:hover {
+  opacity: 0.9;
 }
 
 .dash-stats-grid {
@@ -337,6 +508,17 @@ function persenStatus(jumlah) {
   padding: 12px 14px;
   background-color: #fef2f2;
   color: #dc2626;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.rusak-ringan-alert {
+  margin-top: 10px;
+  padding: 11px 14px;
+  background-color: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
   border-radius: 8px;
   font-size: 0.82rem;
   font-weight: 500;

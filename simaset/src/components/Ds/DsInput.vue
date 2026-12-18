@@ -74,4 +74,18 @@ defineEmits(['update:modelValue'])
   color: #64748b;
   cursor: not-allowed;
 }
+
+.ds-input[type='date'] {
+  color-scheme: light;
+}
+
+.ds-input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator {
+  opacity: 1;
+  display: block;
+  cursor: pointer;
+}
+
+.ds-input[type='date']:disabled::-webkit-calendar-picker-indicator {
+  display: none;
+}
 </style>
