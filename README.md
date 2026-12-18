@@ -1,102 +1,114 @@
-# SIMASET — Sistem Manajemen Informasi Aset
+# SIMASET (Sistem Manajemen Informasi Aset)
 
-Aplikasi web manajemen inventaris dan sirkulasi peminjaman aset perusahaan berbasis **Vue 3** dan **Pinia**. Dibangun untuk mempermudah tim IT, Admin, dan karyawan dalam memantau ketersediaan aset, mencatat transaksi peminjaman maupun pengembalian secara _real-time_, mengelola data karyawan, serta melacak riwayat perbaikan (_maintenance_) aset.
+**SIMASET** adalah aplikasi web berbasis **Vue 3** dan **Vite** untuk mengelola inventaris aset kantor, transaksi peminjaman dan pengembalian oleh karyawan, pemantauan kuota pinjam, serta alur perbaikan (*maintenance*) aset dalam satu antarmuka yang responsif untuk desktop maupun perangkat mobile.
 
 ---
 
 ## Fitur Utama
 
-- **Autentikasi & Hak Akses Berbasis Role (RBAC)**
-  - Login menggunakan Email atau Kode Karyawan dilengkapi validasi form dan tombol tampilkan/sembunyikan kata sandi yang responsif.
-  - Pembagian 3 tingkatan akses (`Superadmin`, `Admin`, dan `Staff`) yang dilindungi oleh Vue Router Guard.
-- **Dashboard Ringkasan Inventaris**
-  - Kartu statistik real-time (_Total Aset, Tersedia, Dipinjamkan, Maintenance_).
-  - Panel _Komposisi Status Aset_ dengan _progress bar_ persentase dan tabel _Aktivitas Peminjaman Terbaru_.
-- **Manajemen Data Aset (CRUD)**
-  - Daftar aset dengan pencarian cepat, filter status (`Semua`, `Tersedia`, `Dipinjam`, `Maintenance`), serta filter kondisi fisik (`Kondisi: Rusak Ringan`).
-  - Penanda peringatan visual (`!`) pada kode aset untuk barang berstatus tersedia namun memiliki kondisi fisik **Rusak Ringan**.
-  - Paginasi yang mempertahankan posisi halaman dan filter terakhir saat berpindah dari **Daftar Aset** ke **Detail Aset** maupun **Edit Aset**.
-  - Satu komponen form dinamis untuk mode **Tambah Aset** (`AST-xxx` otomatis) dan **Edit Aset**.
-  - Saran _autocomplete_ lokasi penyimpanan berdasarkan lokasi yang sudah terdaftar.
-  - Penguncian status otomatis saat aset sedang dipinjam dan validasi kondisi fisik (_Sangat Baik, Baik, Rusak Ringan, Rusak Berat_).
-- **Sirkulasi Peminjaman & Pengembalian Aset**
-  - Pencatatan peminjaman dengan _autocomplete_ aset tersedia & nama karyawan (otomatis mengisi divisi) serta pemilihan tanggal estimasi kembali via kalender ringkas.
-  - Pengembalian aset dengan pencatatan kondisi fisik akhir dan catatan kelengkapan.
-  - Tampilan berdampingan antara **Keperluan Pinjam** dan **Catatan Pengembalian** pada halaman **Detail Aset** maupun **Riwayat Peminjaman**.
-- **Pelacakan Otomatis Riwayat Maintenance**
-  - Setiap aset yang masuk status **Maintenance** (baik melalui form aset maupun pengembalian kondisi _Rusak Berat_) otomatis mencatat log riwayat berwarna merah pada histori aset dan menutup log tersebut secara otomatis saat aset kembali **Tersedia**.
-- **Manajemen Data Karyawan (Khusus Superadmin)**
-  - Tambah, ubah, hapus karyawan, filter divisi, sinkronisasi otomatis perubahan nama/divisi ke riwayat peminjaman, serta fitur reset kata sandi default (`123456`).
-- **Automated Unit Testing (Vitest)**
-  - Pengujian unit otomatis pada Pinia store (`asetStore` dan pengujian lintas store pada `peminjamanStore`) untuk memastikan validasi data, sinkronisasi status aset, serta penyimpanan `localStorage` berjalan konsisten.
-- **Desain Responsif**
-  - Mendukung tampilan layar desktop maupun perangkat mobile (375px–480px) dengan navigasi _drawer_ dan tabel responsif.
+### 1. Manajemen Role & Hak Akses
+Aplikasi mendukung pemisahan tampilan dan akses aksi berdasarkan peran pengguna:
+- **Admin Aset (`admin_aset`):** Mengelola data aset (tambah/edit), mencatat proses perbaikan (*maintenance*), dan memperbarui kondisi fisik aset setelah perbaikan selesai.
+- **Admin Peminjaman (`admin_pinjam`):** Mengelola layanan peminjaman terpadu, mencatat transaksi pinjam baru, memproses pengembalian aset, dan memantau keterlambatan.
+- **Superadmin:** Memiliki akses penuh ke seluruh modul manajemen aset, peminjaman, dan karyawan.
 
----
+### 2. Modul Peminjaman Terpadu (`ModulPeminjamanAdmin.vue`)
+- **Statistik Operasional Real-Time:** Menampilkan jumlah aset yang sedang dipinjam, siap dipinjam, melewati estimasi kembali, dan selesai dikembalikan.
+- **Peringatan Keterlambatan:** Banner otomatis saat ada peminjaman yang melewati tanggal estimasi kembali, dengan tautan cepat ke halaman detail aset terkait.
+- **Validasi Kuota Karyawan:** Membatasi maksimal **2 aset aktif per karyawan** lengkap dengan indikator status kuota (`ok`, `warn`, `full`) langsung di dalam dropdown pencarian.
+- **Filter Pencarian Dua Arah (`DsCombobox`):** Pilihan aset, karyawan, dan divisi menggunakan komponen *strict autocomplete* agar data transaksi tetap konsisten dan akurat.
+- **Pencatatan Tanggal Aman:** Menggunakan kalender bawaan browser (`type="date"`). Kolom **Tanggal Pinjam** otomatis terkunci (`disabled`) di tanggal hari ini, sementara **Estimasi Kembali** dapat dipilih dengan batas minimal sesuai tanggal pinjam.
 
-## Akun Demo (Bawaan Sistem)
+### 3. Detail Aset & Alur Perbaikan (`DetailAsetView.vue`)
+- **Informasi & Spesifikasi Lengkap:** Kode aset, nomor seri, kategori, lokasi penyimpanan, tanggal pembelian, kondisi fisik, dan catatan spesifik.
+- **Riwayat Peminjaman & Maintenance:** Tabel riwayat terpadu yang membedakan catatan keperluan pinjam, hasil pengembalian, serta log perbaikan ringan/berat dengan penanda warna status.
+- **Alur Pengembalian Otomatis:** Jika aset dikembalikan dengan kondisi **Rusak Berat**, status aset otomatis berubah menjadi **Perbaikan (Maintenance)** dan dikunci agar tidak dapat dipinjamkan kembali.
+- **Form Perbaikan Teknisi:** Pencatatan tanggal mulai perbaikan (terkunci `disabled`), estimasi selesai perbaikan, tindakan teknisi, hingga penyelesaian perbaikan dengan pembaruan kondisi fisik.
 
-| Role           | Email                   | Kode     | Kata Sandi | Hak Akses                                                  |
-| :------------- | :---------------------- | :------- | :--------- | :--------------------------------------------------------- |
-| **Superadmin** | `superadmin@simaset.id` | `KRY-01` | `123456`   | Akses penuh (Dashboard, Aset, Peminjaman, Data Karyawan)   |
-| **Admin**      | `admin@simaset.id`      | `KRY-02` | `123456`   | Kelola Aset & Transaksi Peminjaman/Pengembalian            |
-| **Staff**      | `alex@simaset.id`       | `KRY-03` | `123456`   | Hanya lihat (_Read-Only_) Dashboard, Daftar Aset & Riwayat |
+### 4. Komponen Design System (`src/components/Ds/`)
+Antarmuka dibangun menggunakan komponen reusable yang konsisten:
+- `DsButton`, `DsCard`, `DsStatCard`, `DsModal`, `DsSelect`
+- `DsInput`: Mendukung berbagai tipe input termasuk `date` dengan `color-scheme: light` agar ikon kalender bawaan browser tetap jelas di mode gelap dan disembunyikan otomatis saat input `disabled`.
+- `DsCombobox`: Komponen dropdown *autocomplete* dengan state modul bersama agar hanya **1 dropdown** yang aktif dalam satu waktu, dilengkapi penanganan *click outside*.
+
+### 5. Desain Responsif
+Tata letak kartu statistik, tabel data, daftar aset siap pinjam, dan modal form menyesuaikan ukuran layar desktop maupun smartphone.
 
 ---
 
 ## Teknologi yang Digunakan
 
-- **Framework:** Vue 3 (Composition API)
-- **State Management:** Pinia
-- **Routing:** Vue Router 4
+- **Frontend:** Vue 3 (Composition API `<script setup>`)
 - **Build Tool:** Vite
-- **Unit Testing:** Vitest
-- **Penyimpanan Data:** `localStorage` & `sessionStorage` (Client-Side Persistence)
-- **Styling:** Custom CSS & Design System Components (`DsButton`, `DsInput`, `DsSelect`, `DsCard`, `DsModal`, `DsStatCard`, `DsPagination`)
+- **Routing:** Vue Router
+- **State Management:** Pinia
+- **Styling:** CSS Scoped (Responsive Flexbox & Grid)
+- **Penyimpanan Data:** `localStorage` (state lokal pada browser)
 
 ---
 
-## Struktur Proyek
+## Struktur Direktori Utama
 
 ```text
 src/
 ├── components/
-│   └── Ds/                  # Komponen Design System reusable (Button, Input, Modal, dll.)
+│   ├── Ds/
+│   │   ├── DsButton.vue
+│   │   ├── DsCard.vue
+│   │   ├── DsComboBox.vue
+│   │   ├── DsInput.vue
+│   │   ├── DsModal.vue
+│   │   ├── DsSelect.vue
+│   │   └── DsStatCard.vue
+│   └── ModulPeminjamanAdmin.vue
 ├── composables/
-│   ├── useFormat.js         # Helper format tanggal Indonesia & badge warna status
-│   └── useKaryawan.js       # Logika CRUD & penyimpanan data karyawan
-├── layouts/
-│   └── AppLayout.vue        # Kerangka utama aplikasi (Sidebar, Topbar, Drawer Mobile)
-├── router/
-│   └── index.js             # Konfigurasi rute & Navigation Guard berdasarkan role
+│   ├── useAuth.js
+│   ├── useFormat.js
+│   └── useKaryawan.js
 ├── stores/
-│   ├── __tests__/           # Unit test Vitest (asetStore.test.js, peminjamanStore.test.js)
-│   ├── asetStore.js         # State & logika inventaris aset
-│   └── peminjamanStore.js   # State & logika transaksi peminjaman/pengembalian
+│   ├── asetStore.js
+│   └── peminjamanStore.js
 └── views/
-    ├── LoginView.vue        # Halaman login
-    ├── DashboardView.vue    # Halaman ringkasan statistik & aktivitas terbaru
-    ├── DaftarAsetView.vue   # Halaman daftar & filter aset
-    ├── FormAsetView.vue     # Halaman form tambah & edit aset
-    ├── DetailAsetView.vue   # Halaman detail spesifikasi & riwayat per aset
-    ├── RiwayatPeminjamanView.vue # Halaman seluruh riwayat transaksi
-    └── DataKaryawanView.vue # Halaman kelola akun karyawan (Superadmin)
+    └── DetailAsetView.vue
 ```
 
 ---
 
-## Cara Menjalankan Aplikasi & Unit Test
+## Cara Menjalankan di Lokal
 
-```bash
-# Masuk ke direktori proyek
-cd M5.Project/simaset
+Pastikan **Node.js** sudah terinstal di komputer Anda, lalu jalankan perintah berikut:
 
-# Instal dependensi
-npm install
+1. **Clone repositori**
+   ```bash
+   git clone <URL_REPOSITORY_GITHUB_ANDA>
+   cd simaset
+   ```
 
-# Jalankan server development
-npm run dev
+2. **Install dependencies**
+   ```bash
+   npm install
+   ```
 
-# Jalankan seluruh unit test (Vitest)
-npm run test
-```
+3. **Jalankan server development**
+   ```bash
+   npm run dev
+   ```
+
+4. **Build untuk produksi**
+   ```bash
+   npm run build
+   ```
+
+---
+
+## Rencana Pengembangan Selanjutnya (Roadmap)
+
+- [ ] **Fitur QR Code:** Pemindaian QR code untuk identifikasi cepat data aset dan karyawan dari sisi frontend.
+- [ ] **Integrasi Backend & Database:** Migrasi penyimpanan data dari `localStorage` ke database nyata beserta sistem autentikasi berbasis API.
+- [ ] **Pembersihan Kode Legacy:** Menghapus sisa utilitas kalender manual yang sudah digantikan oleh kalender bawaan browser.
+
+---
+
+## Lisensi
+
+Proyek ini dapat digunakan dan dikembangkan lebih lanjut sesuai kebutuhan internal atau pembelajaran.
